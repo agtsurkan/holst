@@ -89,6 +89,20 @@ svg{flex:none}
 .list-i .t.untitled{color:var(--muted)}
 .list-i .n{font:11px var(--f-mono);color:var(--muted)}
 .mini-stk{display:flex;gap:1px}
+.list-i .tw{display:inline-grid;place-items:center;width:18px;height:18px;flex:0 0 18px;border-radius:5px;color:var(--muted)}
+.list-i .tw svg{width:14px;height:14px;transition:transform .15s}
+.list-i .tw[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.list-i .tw[data-tw]:hover{background:var(--line);color:var(--fg)}
+.list-i .addsub{display:inline-grid;place-items:center;width:20px;height:20px;flex:0 0 20px;border-radius:5px;color:var(--muted);opacity:0;margin-left:-4px}
+.list-i .addsub svg{width:13px;height:13px}
+.list-i:hover .addsub,.list-i:focus-visible .addsub{opacity:1}
+.list-i .addsub:hover{background:var(--line);color:var(--fg)}
+@media (hover:none){.list-i .addsub{display:none}}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px;font-size:12.5px;color:var(--muted)}
+.crumbs button{border:0;background:transparent;color:var(--muted);padding:1px 4px;border-radius:5px;font-size:12.5px}
+.crumbs button:hover{background:var(--hover);color:var(--fg)}
+.backlinks.subs{margin-top:28px}
+.backlinks.subs+.backlinks{margin-top:8px}
 .mini-stk svg{width:18px;height:18px}
 .path-i{display:grid;gap:5px;padding:8px 10px}
 .path-i .row{display:flex;align-items:center;gap:8px}
@@ -261,6 +275,8 @@ svg{flex:none}
 .btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);border-radius:8px;padding:7px 14px;font-weight:600;font-size:14px}
 .btn:disabled{opacity:.5}
 .btn.ghost{background:transparent;color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px}
+.btn svg{width:16px;height:16px}
 .card{position:relative;aspect-ratio:16/9;max-width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);cursor:pointer;box-shadow:var(--shadow);transition:transform .15s}
 .card:hover{transform:translateY(-2px)}
 .card .n{position:absolute;left:8px;bottom:6px;font:11px var(--f-mono);color:var(--muted);z-index:1}
@@ -747,7 +763,7 @@ function seedWelcome(){
       { id:uid(), text:"Вопросы", children:[] },
       { id:uid(), text:"Связи", collapsed:true, children:[{id:uid(),text:"С работой",children:[]},{id:uid(),text:"С домом",children:[]},{id:uid(),text:"С людьми",children:[]}] },
       { id:uid(), text:"Проверка", children:[] } ] } } });
-  S.pages[b] = normPage({ id:b, cat:cA.id, title:"Как устроен Путь", sphere:"body", updatedAt:Date.now()-1000, decor:[{ id:uid(), s:"plant", x:620, y:-4 }],
+  S.pages[b] = normPage({ id:b, cat:cA.id, parent:a, title:"Как устроен Путь", sphere:"body", updatedAt:Date.now()-1000, decor:[{ id:uid(), s:"plant", x:620, y:-4 }],
     note:`<p>Вместо задач — ${tip("сферы","Тело, Разум, Дом, Работа — переименуйте как удобно.")}. На каждый день — намерение на трёх уровнях.</p><ul><li><b>Идеально</b> — если полон сил: +30 XP, 3 монеты</li><li><b>Хорошо</b> — если средне: +20 XP, 2 монеты</li><li><b>Минимум</b> — если еле жив, 1–5 минут: +10 XP, 1 монета. Тоже победа.</li></ul><h2>Пыль отдыха</h2><p>Пропустили день — копится ${tip("пыль отдыха","До 7 за перерыв. Активируйте в «Пути» — следующее дело даст ×2 опыта.")}. Вернулись — она усиливает первое действие.</p><h2>Обратное планирование</h2><p>Если дело большое — представьте, что оно уже сделано. Какой был последний шаг? А перед ним? В форме намерения есть место для этого.</p><h2>Лавка</h2><p>Монеты тратятся на карточки самопоощрения и сундук со случайной наградой. Штрафов за траты нет.</p>` });
   S.pages[c] = normPage({ id:c, cat:cB.id, title:"Неделя", sphere:"work", updatedAt:Date.now()-2000,
     note:`<h2>Фокус недели</h2><ul class="check"><li>Один важный разговор</li><li>Разобрать входящие</li><li>Прогулка без телефона</li></ul><h2>Заметки</h2><p>Что получилось, что нет — без оценок.</p>` });
@@ -1021,12 +1037,25 @@ function renderCats(){
   const cats = projCats();
   $("#cats").innerHTML = cats.map(c => `<button class="list-i" data-cat="${c.id}" aria-current="${S.screen === "page" && S.settings.curCat === c.id}" title="Двойной щелчок — переименовать">${IC.folder}<span class="t">${esc(c.name)}</span><span class="n">${pagesIn(c.id).length || ""}</span></button>`).join("");
 }
+/* pages nest: p.parent points to a live page of the same section, anything else counts as top level */
+const parentOf = p => { const q = p && p.parent && S.pages[p.parent]; return q && !q.trashed && q.cat === p.cat && q.id !== p.id ? q : null; };
+const childrenOf = id => { const p = S.pages[id]; return p ? pagesIn(p.cat).filter(x => parentOf(x)?.id === id) : []; };
+const descendants = id => { const out = [], seen = new Set([id]); const walk = pid => childrenOf(pid).forEach(c => { if(seen.has(c.id)) return; seen.add(c.id); out.push(c); walk(c.id); }); walk(id); return out; };
+const ancestors = p => { const out = [], seen = new Set([p.id]); let q = parentOf(p); while(q && !seen.has(q.id)){ seen.add(q.id); out.unshift(q); q = parentOf(q); } return out; };
 function renderPages(){
   const c = catOf(S.settings.curCat);
   $("#catLbl").textContent = c ? c.name : "";
-  const list = c ? pagesIn(c.id) : [];
-  $("#pages").innerHTML = list.length ? list.map(p => `<button class="list-i" draggable="true" data-id="${p.id}" aria-current="${S.screen === "page" && S.cur === p.id}">${IC.page}<span class="t${p.title ? "" : " untitled"}">${esc(p.title || "Без названия")}</span>${p.decor.length ? `<span class="mini-stk">${p.decor.slice(0, 2).map(d => stkSvg(d.s)).join("")}</span>` : ""}</button>`).join("")
-    : `<p class="num" style="padding:8px 10px;margin:0">Пусто. «+» — новая страница.</p>`;
+  const list = c ? pagesIn(c.id) : [], fold = S.settings.fold || {}, shown = new Set();
+  const curPath = new Set(S.pages[S.cur] ? ancestors(S.pages[S.cur]).map(x => x.id) : []);
+  const row = (p, d) => {
+    if(shown.has(p.id)) return ""; shown.add(p.id);
+    const kids = list.filter(x => parentOf(x)?.id === p.id), open = !fold[p.id] || curPath.has(p.id);
+    return `<button class="list-i" draggable="true" data-id="${p.id}" style="padding-left:${8 + d*16}px" aria-current="${S.screen === "page" && S.cur === p.id}">${kids.length ? `<span class="tw" data-tw="${p.id}" aria-expanded="${open}" title="${open ? "Свернуть" : "Развернуть"}">${IC.fold}</span>` : `<span class="tw leaf">${IC.page}</span>`}<span class="t${p.title ? "" : " untitled"}">${esc(p.title || "Без названия")}</span>${p.decor.length ? `<span class="mini-stk">${p.decor.slice(0, 2).map(d => stkSvg(d.s)).join("")}</span>` : ""}<span class="addsub" data-sub="${p.id}" title="Добавить подстраницу" aria-label="Добавить подстраницу">${IC.plus}</span></button>` +
+      (open ? kids.map(k => row(k, d + 1)).join("") : kids.map(k => { shown.add(k.id); descendants(k.id).forEach(x => shown.add(x.id)); return ""; }).join(""));
+  };
+  let html = list.filter(p => !parentOf(p)).map(p => row(p, 0)).join("");
+  html += list.filter(p => !shown.has(p.id)).map(p => row(p, 0)).join(""); /* safety net for broken chains */
+  $("#pages").innerHTML = list.length ? html : `<p class="num" style="padding:8px 10px;margin:0">Пусто. «+» — новая страница.</p>`;
 }
 function renderXP(){
   const n = Math.max(1, S.game.spheres.length), xp = totalXP(), avg = xp / n, L = lvlOf(avg);
@@ -1065,10 +1094,12 @@ function selectProject(pid){
   selectCat(cats.some(c => c.id === pr.lastCat) ? pr.lastCat : cats[0].id, true);
   touchSettings(); sfx("tab"); closeNav(); renderAll();
 }
-function newPage(){
-  const id = uid();
-  S.pages[id] = normPage({ id, title:"", note:"", cat:S.settings.curCat, canvases:["note"], updatedAt:Date.now() });
-  S.settings.order.unshift(id); touch(S.pages[id]); sfx("create");
+function newPage(parent){
+  const id = uid(), par = typeof parent === "string" && S.pages[parent] && !S.pages[parent].trashed ? S.pages[parent] : null;
+  S.pages[id] = normPage({ id, title:"", note:"", cat:par ? par.cat : S.settings.curCat, parent:par ? par.id : null, canvases:["note"], updatedAt:Date.now() });
+  if(par){ const sub = descendants(par.id), last = sub.length ? sub[sub.length - 1].id : par.id; S.settings.order.splice(S.settings.order.indexOf(last) + 1, 0, id); if(S.settings.fold) delete S.settings.fold[par.id]; }
+  else S.settings.order.unshift(id);
+  touch(S.pages[id]); touchSettings(); sfx("create");
   openPage(id, true); setTimeout(() => $("#titleIn")?.focus(), 40);
 }
 function inlineRename(btn, value, done){
@@ -1119,8 +1150,11 @@ $("#newCat").addEventListener("click", () => {
   S.settings.cats.push(c); touchSettings(); sfx("create"); selectCat(c.id);
   const b = $(`[data-cat="${c.id}"]`); if(b) b.dispatchEvent(new MouseEvent("dblclick", { bubbles:true }));
 });
-$("#pages").addEventListener("click", e => { const b = e.target.closest("[data-id]"); if(b) openPage(b.dataset.id); });
-$("#newPage").addEventListener("click", newPage);
+$("#pages").addEventListener("click", e => {
+  const tw = e.target.closest("[data-tw]"); if(tw){ e.stopPropagation(); S.settings.fold ??= {}; const id = tw.dataset.tw; if(S.settings.fold[id]) delete S.settings.fold[id]; else S.settings.fold[id] = 1; touchSettings(); sfx("fold"); renderPages(); return; }
+  const sb = e.target.closest("[data-sub]"); if(sb){ e.stopPropagation(); newPage(sb.dataset.sub); return; }
+  const b = e.target.closest("[data-id]"); if(b) openPage(b.dataset.id); });
+$("#newPage").addEventListener("click", () => newPage());
 $("#pathBtn").addEventListener("click", () => { S.screen = "path"; closeNav(); sfx("open"); renderAll(); });
 $("#trashBtn").addEventListener("click", () => { S.screen = "trash"; closeNav(); sfx("open"); renderAll(); });
 $("#settingsBtn").addEventListener("click", openSettings);
@@ -1137,14 +1171,30 @@ $("#cats").addEventListener("dragleave", e => { const b = e.target.closest("[dat
 $("#cats").addEventListener("drop", e => {
   const b = e.target.closest("[data-cat]"); if(!b || !dragType(e, "text/x-holst-page")) return; e.preventDefault(); b.classList.remove("drop");
   const p = S.pages[e.dataTransfer.getData("text/x-holst-page")], c = catOf(b.dataset.cat); if(!p || !c || p.cat === c.id) return;
-  p.cat = c.id; touch(p); sfx("connect"); toast(`«${esc(p.title || "Без названия")}» → раздел «${esc(c.name)}».`); if(S.cur === p.id) focusPage(p.id); renderSide();
+  movePage(p, c.id); sfx("connect"); toast(`«${esc(p.title || "Без названия")}» → раздел «${esc(c.name)}».`); if(S.cur === p.id) focusPage(p.id); renderSide();
 });
-$("#pages").addEventListener("dragover", e => { const b = e.target.closest("[data-id]"); if(b && dragType(e, "text/x-holst-decor")){ e.preventDefault(); document.querySelectorAll(".list-i.drop").forEach(x => x.classList.remove("drop")); b.classList.add("drop"); } });
+$("#pages").addEventListener("dragover", e => { const b = e.target.closest("[data-id]"); if(b && (dragType(e, "text/x-holst-decor") || dragType(e, "text/x-holst-page"))){ e.preventDefault(); document.querySelectorAll(".list-i.drop").forEach(x => x.classList.remove("drop")); b.classList.add("drop"); } });
 $("#pages").addEventListener("dragleave", e => { const b = e.target.closest("[data-id]"); if(b) b.classList.remove("drop"); });
 $("#pages").addEventListener("drop", e => {
-  const b = e.target.closest("[data-id]"); if(!b || !dragType(e, "text/x-holst-decor")) return; e.preventDefault(); b.classList.remove("drop");
+  const b = e.target.closest("[data-id]"); if(!b) return;
+  if(dragType(e, "text/x-holst-page")){
+    e.preventDefault(); b.classList.remove("drop");
+    const p = S.pages[e.dataTransfer.getData("text/x-holst-page")], par = S.pages[b.dataset.id]; if(!p || !par || p.id === par.id || parentOf(p)?.id === par.id) return;
+    if(nestPage(p, par.id)){ sfx("connect"); toast(`«${esc(p.title || "Без названия")}» теперь внутри «${esc(par.title || "Без названия")}».`); if(S.cur === p.id) focusPage(p.id); renderSide(); if(S.cur === p.id && S.view === "note") renderMain(); }
+    return;
+  }
+  if(!dragType(e, "text/x-holst-decor")) return; e.preventDefault(); b.classList.remove("drop");
   const p = S.pages[b.dataset.id]; if(p){ addDecor(p, e.dataTransfer.getData("text/x-holst-decor"), 610, 10 + p.decor.length * 84); toast(`Наклейка на странице «${esc(p.title || "Без названия")}».`); }
 });
+function movePage(p, catId){ const sub = descendants(p.id); p.cat = catId; p.parent = null; touch(p); sub.forEach(x => { x.cat = catId; touch(x); }); }
+function nestPage(p, parentId){
+  if(parentId && (parentId === p.id || descendants(p.id).some(x => x.id === parentId))){ toast("Нельзя вложить страницу в её же подстраницу."); sfx("error"); return false; }
+  const par = parentId ? S.pages[parentId] : null;
+  if(par && par.cat !== p.cat) movePage(p, par.cat);
+  p.parent = par ? par.id : null; touch(p);
+  if(par){ S.settings.fold ??= {}; delete S.settings.fold[par.id]; touchSettings(); }
+  return true;
+}
 /* focus mode: both columns hide and peek out from the left edge */
 function toggleFocus(){ S.settings.focus = !S.settings.focus; $("#app").classList.toggle("focus", S.settings.focus); $("#app").classList.remove("peek"); touchSettings(); sfx("focus"); renderSide(); }
 function toggleC1(){ S.settings.noC1 = !S.settings.noC1; $("#app").classList.toggle("no-c1", S.settings.noC1); touchSettings(); sfx("fold"); renderSide(); }
@@ -1231,14 +1281,17 @@ function openPageMenu(anchor, p){
     const cats = S.settings.projects.flatMap(pr => projCats(pr.id).map(c => [c.id, pr.name + " / " + c.name]));
     const el = popover(anchor, `
       <div class="field"><label for="pmS">Сфера — галочки на странице дают опыт</label><select id="pmS"><option value="">Без сферы</option>${S.game.spheres.map(s => `<option value="${s.id}" ${p.sphere === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label for="pmP">Внутри страницы</label><select id="pmP"><option value="">— верхний уровень —</option>${pagesIn(p.cat).filter(x => x.id !== p.id && !descendants(p.id).some(d => d.id === x.id)).map(x => `<option value="${x.id}" ${parentOf(p)?.id === x.id ? "selected" : ""}>${"  ".repeat(ancestors(x).length)}${esc(x.title || "Без названия")}</option>`).join("")}</select></div>
       <div class="field"><label for="pmC">Раздел</label><select id="pmC">${cats.map(([id, n]) => `<option value="${id}" ${p.cat === id ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
-      <hr><button class="mi" data-a="share">${IC.share}Поделиться ссылкой</button><button class="mi" data-a="md">${IC.down}Скачать как Markdown</button><button class="mi" data-a="dup">${IC.copy}Сделать копию</button>
+      <hr><button class="mi" data-a="share">${IC.share}Поделиться ссылкой</button><button class="mi" data-a="md">${IC.down}Скачать как Markdown</button><button class="mi" data-a="sub">${IC.plus}Новая подстраница</button><button class="mi" data-a="dup">${IC.copy}Сделать копию</button>
       <hr><button class="mi danger" data-a="trash">${IC.trash}В корзину</button>`, "menu");
     $("#pmS", el).onchange = e => { p.sphere = e.target.value || null; touch(p); sfx("tap"); if(S.view === "note") renderMain(); };
-    $("#pmC", el).onchange = e => { p.cat = e.target.value; touch(p); focusPage(p.id); touchSettings(); sfx("connect"); closePop(); renderAll(); };
+    $("#pmP", el).onchange = e => { if(nestPage(p, e.target.value || null)){ sfx("connect"); closePop(); renderSide(); if(S.view === "note") renderMain(); } };
+    $("#pmC", el).onchange = e => { movePage(p, e.target.value); focusPage(p.id); touchSettings(); sfx("connect"); closePop(); renderAll(); };
     el.addEventListener("click", async e => {
       const b = e.target.closest("[data-a]"); if(!b) return; const a = b.dataset.a; closePop();
       if(a === "share") openShare(p);
+      if(a === "sub") newPage(p.id);
       if(a === "trash") trashPage(p);
       if(a === "dup"){ const id = uid(), cp = JSON.parse(ser(p)); Object.assign(cp, { id, title:(p.title || "Без названия") + " — копия", shares:[], updatedAt:Date.now() }); S.pages[id] = normPage(cp); S.settings.order.splice(S.settings.order.indexOf(p.id) + 1, 0, id); touch(S.pages[id]); sfx("create"); openPage(id, true); }
       if(a === "md"){
@@ -1251,6 +1304,7 @@ function openPageMenu(anchor, p){
   });
 }
 function trashPage(p){
+  const up = parentOf(p); childrenOf(p.id).forEach(k => { k.parent = up ? up.id : null; touch(k); });
   p.trashed = Date.now(); touch(p); sfx("del");
   const rest = pagesIn(p.cat); S.cur = rest[0] ? rest[0].id : null;
   if(S.cur) focusPage(S.cur); else selectCat(p.cat, true);
@@ -1507,6 +1561,7 @@ function blockCmd(ed, c){
 function renderNote(p, s){
   const sp = p.sphere && sphere(p.sphere);
   s.innerHTML = `<div class="scroll" id="nscroll"><div class="note-wrap" id="nwrap">
+    ${ancestors(p).length ? `<nav class="crumbs" aria-label="Путь к странице">${ancestors(p).map(a => `<button data-go="${a.id}">${esc(a.title || "Без названия")}</button>`).join("<span>/</span>")}</nav>` : ""}
     <input class="ptitle" id="titleIn" value="${esc(p.title)}" placeholder="Без названия" aria-label="Название страницы" autocomplete="off">
     <div class="note-meta">${sp ? `Сфера «${esc(sp.name)}» · каждая галочка здесь даёт +5 XP` : `${esc(new Date(p.updatedAt).toLocaleDateString("ru-RU", { day:"numeric", month:"long" }))} · «/» — блоки, выделение — форматирование`}</div>
     <div class="note" id="ed" contenteditable="true" spellcheck="true" aria-label="Заметка"></div>
@@ -1517,6 +1572,7 @@ function renderNote(p, s){
   <div class="inkpal" id="inkpal" hidden>${["sw1","sw2","sw3","sw4","sw5","sw6"].map(c => `<button class="sw" data-ink="${c}" style="background:var(--${c})" aria-label="Цвет пера"></button>`).join("")}<button class="t" data-ie="1" aria-pressed="false">Ластик</button><button class="t" data-iclear="1">Стереть всё</button><button class="t" data-idone="1">Готово</button></div>
   <button class="fab" id="fab" aria-pressed="false" title="Перо — рисовать поверх заметки" aria-label="Перо">${IC.pen}</button>`;
   const ed = $("#ed"), wrap = $("#nwrap"), scroller = $("#nscroll"), title = $("#titleIn");
+  $(".crumbs", wrap)?.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if(b) openPage(b.dataset.go); });
   ed.innerHTML = sanitize(p.note || "");
   try{ document.execCommand("defaultParagraphSeparator", false, "p"); }catch(e){}
   const clean = () => ed.innerHTML.replace(/ class="ph"/g, "").replace(/ data-ph="[^"]*"/g, "").replace(/ contenteditable="false"/g, "").replace(/ class="plink gone"/g, ' class="plink"').replace(/ title="[^"]*"/g, "");
@@ -1528,7 +1584,9 @@ function renderNote(p, s){
   fixLinks();
   /* pages that link here */
   const back = livePages().filter(q => q.id !== p.id && (q.note || "").includes(`data-page="${p.id}"`));
-  if(back.length){ const bl = document.createElement("div"); bl.className = "backlinks"; bl.innerHTML = `<span>Ссылаются сюда:</span>` + back.map(q => `<button data-go="${q.id}">${esc(q.title || "Без названия")}</button>`).join(""); ed.after(bl); bl.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if(b) openPage(b.dataset.go); }); }
+  const subs = childrenOf(p.id);
+  if(subs.length){ const sl = document.createElement("div"); sl.className = "backlinks subs"; sl.innerHTML = `<span>Подстраницы:</span>` + subs.map(q => `<button data-go="${q.id}">${esc(q.title || "Без названия")}</button>`).join(""); ed.after(sl); sl.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if(b) openPage(b.dataset.go); }); }
+  if(back.length){ const bl = document.createElement("div"); bl.className = "backlinks"; bl.innerHTML = `<span>Ссылаются сюда:</span>` + back.map(q => `<button data-go="${q.id}">${esc(q.title || "Без названия")}</button>`).join(""); (wrap.querySelector(".subs") || ed).after(bl); bl.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if(b) openPage(b.dataset.go); }); }
 
   /* placeholder in the empty line under the caret */
   const markPh = () => {
@@ -2395,14 +2453,70 @@ function slideHTML(sl, i, total){
 }
 function renderSlides(p, s){
   const slides = buildSlides(p);
-  s.innerHTML = `<div class="scroll"><div class="sl-head"><p>Слайды собираются из заметки: каждый заголовок первого или второго уровня начинает новый слайд, линия — тоже.</p><button class="btn" id="playBtn">Показать</button></div>
+  s.innerHTML = `<div class="scroll"><div class="sl-head"><p>Слайды собираются из заметки: каждый заголовок первого или второго уровня начинает новый слайд, линия — тоже.</p><button class="btn ghost" id="pdfBtn" title="Сохранить слайды одним PDF-файлом">${IC.down} PDF</button><button class="btn" id="playBtn">${IC.play} Показать</button></div>
     <div class="slides" id="sgrid">${slides.map((sl, i) => `<div class="card" data-i="${i}" tabindex="0" role="button" aria-label="Слайд ${i+1}">${slideHTML(sl, i, slides.length)}<span class="n">${i+1}</span></div>`).join("")}</div></div>`;
   const fitCards = () => s.querySelectorAll(".card").forEach(c => { c.querySelector(".slide").style.transform = `scale(${c.clientWidth/960})`; });
   fitCards();
   const ro = new ResizeObserver(fitCards); ro.observe($("#sgrid")); cleanup.push(() => ro.disconnect());
   $("#playBtn").addEventListener("click", () => present(slides, 0));
+  $("#pdfBtn").addEventListener("click", e => slidesPDF(p, slides, e.currentTarget));
   $("#sgrid").addEventListener("click", e => { const c = e.target.closest(".card"); if(c) present(slides, +c.dataset.i); });
   $("#sgrid").addEventListener("keydown", e => { const c = e.target.closest(".card"); if(c && (e.key === "Enter" || e.key === " ")){ e.preventDefault(); present(slides, +c.dataset.i); } });
+}
+/* ---- PDF: each slide is drawn to a picture, the pictures go into a small hand-built PDF ---- */
+let h2cLoad = null;
+const loadH2C = () => h2cLoad ??= new Promise((res, rej) => {
+  if(window.html2canvas) return res(window.html2canvas);
+  const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"; sc.crossOrigin = "anonymous";
+  sc.onload = () => window.html2canvas ? res(window.html2canvas) : rej(new Error("библиотека не ответила"));
+  sc.onerror = () => { h2cLoad = null; rej(new Error("не загрузилась библиотека для рисования слайдов")); };
+  document.head.appendChild(sc);
+});
+function jpegPDF(pages, W=960, H=540){
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (id, body) => { offs[id] = len; push(`${id} 0 obj\n`); body(); push("\nendobj\n"); };
+  push("%PDF-1.4\n");
+  obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i*3} 0 R`).join(" ")}] /Count ${pages.length} >>`));
+  pages.forEach((pg, i) => {
+    const P = 3 + i*3, cs = `q ${W} 0 0 ${H} 0 0 cm /Im${i} Do Q`;
+    obj(P, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${i} ${P+2} 0 R >> >> /Contents ${P+1} 0 R >>`));
+    obj(P+1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(P+2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`); push(pg.bytes); push("\nendstream"); });
+  });
+  const xref = len, total = 3 + pages.length*3;
+  push(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, "0") + " 00000 n \n").join(""));
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type:"application/pdf" });
+}
+async function slidesPDF(p, slides, btn){
+  if(btn.disabled) return;
+  const label = btn.innerHTML; btn.disabled = true; btn.textContent = "Готовлю…"; sfx("tap");
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-12000px;top:0;width:960px;height:540px;overflow:hidden;pointer-events:none";
+  document.body.appendChild(host);
+  try{
+    const h2c = await loadH2C(); await document.fonts.ready;
+    const pages = [];
+    for(let i = 0; i < slides.length; i++){
+      btn.textContent = `Слайд ${i+1} из ${slides.length}…`;
+      host.innerHTML = slideHTML(slides[i], i, slides.length);
+      const cv = await h2c(host, { scale:2, backgroundColor:cssv("panel") || "#ffffff", useCORS:true, logging:false, width:960, height:540 });
+      const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .92));
+      if(!blob) throw new Error("картинка слайда не получилась");
+      pages.push({ bytes:new Uint8Array(await blob.arrayBuffer()), w:cv.width, h:cv.height });
+    }
+    const pdf = jpegPDF(pages), filename = (p.title || "слайды").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) + ".pdf";
+    if(caps.downloads){
+      try{ await caps.downloads.save({ filename, data:pdf }); toast("PDF сохранён."); sfx("accept"); }
+      catch(e){ if(!(e && e.code === "declined")){ toast("Не получилось сохранить: " + esc(e && e.message || "ошибка")); sfx("error"); } }
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(pdf); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("PDF готов."); sfx("accept");
+    }
+  }catch(e){ toast("PDF не собрался: " + esc(e && e.message || "ошибка")); sfx("error"); }
+  finally{ host.remove(); btn.disabled = false; btn.innerHTML = label; }
 }
 function present(slides, start){
   let i = start;
