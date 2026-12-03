@@ -457,6 +457,12 @@ svg{flex:none}
   .ctools{bottom:12px}
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+.keys{display:grid;gap:14px}
+.keys h4{margin:0 0 6px}
+.krow{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.krow:last-child{border-bottom:0}
+.krow>span:last-child{color:var(--muted);text-align:right}
+kbd{font:12px var(--f-mono);padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--bg);white-space:nowrap}
 </style>
 
 <div class="app" id="app">
@@ -1300,6 +1306,8 @@ addEventListener("mousemove", e => { const app = $("#app"); if(!app.classList.co
 addEventListener("keydown", e => {
   if((e.ctrlKey || e.metaKey) && e.key === "\\"){ e.preventDefault(); if(store.ready) toggleFocus(); }
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && store.ready){ e.preventDefault(); openSearch(); }
+  if((e.ctrlKey || e.metaKey) && e.key === "/" && store.ready){ e.preventDefault(); openKeys(); }
+  if(e.key === "?" && store.ready && !$("#modal") && !e.target.closest?.("input,textarea,select,[contenteditable=true],[contenteditable='']") && !e.target.isContentEditable){ e.preventDefault(); openKeys(); }
   if(e.key === "Escape") closePop();
 });
 
@@ -1582,6 +1590,22 @@ function closeModal(silent){ const m = $("#modal"); if(m){ m.remove(); if(!silen
 addEventListener("keydown", e => { if(e.key === "Escape" && $("#modal")) closeModal(); });
 
 
+/* ============ shortcuts cheat sheet ============ */
+const KEYS = [
+  ["Везде", [["Ctrl K","Поиск по страницам"],["Ctrl \\","Режим фокуса"],["Ctrl /  или  ?","Эта шпаргалка"],["Esc","Закрыть окно или меню"]]],
+  ["Заметка", [["/","Меню блоков: заголовки, списки, таблица…"],["[[","Ссылка на другую страницу"],["Ctrl B · Ctrl I","Жирный · курсив"],["Ctrl E","Маркер"],["Enter в заголовке","Перейти к тексту"]]],
+  ["Схема", [["V · R · O · D · N","Выбор · блок · овал · ромб · стикер"],["A · P · E","Стрелка · перо · ластик"],["Двойной щелчок","Текст или новый блок"],["Ctrl + колесо","Масштаб"],["Ctrl Z","Отменить"]]],
+  ["Карта", [["Tab","Новая ветка"],["Enter","Соседняя ветка"],["Стрелки","Ходить по веткам"],["Пробел","Свернуть ветку"],["Ctrl Z","Отменить"]]],
+  ["Слайды", [["← →  или  пробел","Листать"],["Esc","Выйти из показа"]]]
+];
+function openKeys(){
+  if($("#modal")) closeModal(true);
+  sfx("modal");
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || "");
+  const k = t => esc(mac ? t.replace(/Ctrl/g, "⌘") : t).split(" · ").map(x => x.split(/ {2}или {2}/).map(y => `<kbd>${y}</kbd>`).join(" или ")).join(" · ");
+  openModal("Сочетания клавиш", `<div class="keys">${KEYS.map(([h, rows]) => `<section><h4>${h}</h4>${rows.map(([a, b]) => `<div class="krow"><span>${k(a)}</span><span>${esc(b)}</span></div>`).join("")}</section>`).join("")}</div>`, [], "narrow");
+}
+
 /* ============ desktop app ============ */
 const inApp = () => !!(caps.desktop && caps.desktop.window);
 const GKEY = "Alt+Shift+N";
@@ -1619,7 +1643,8 @@ async function desktopInit(){
     { label:"Вид", submenu:[
       { label:"Режим фокуса", accelerator:"CmdOrCtrl+\\", click:() => toggleFocus() },
       { label:"Свернуть разделы", click:() => toggleC1() },
-      { label:"Настройки", accelerator:"CmdOrCtrl+,", click:() => openSettings() } ] }
+      { label:"Настройки", accelerator:"CmdOrCtrl+,", click:() => openSettings() } ] },
+    { label:"Справка", submenu:[ { label:"Сочетания клавиш", accelerator:"CmdOrCtrl+/", click:() => openKeys() } ] }
   ]).catch(() => {});
   if(S.settings.gkey && await d.permissions.state("shortcuts").catch(() => "") === "granted") setGlobalKey(true);
 }
@@ -1652,7 +1677,7 @@ async function openSettings(){
     <div><h4>Тема</h4><div class="themes">${THEMES.map(t => `<button class="theme-card" data-theme-id="${t.id}" aria-pressed="${st.theme===t.id}"><span class="pv" style="background:${t.pv[0]}"><i style="background:${t.pv[1]}"></i><i style="background:${t.pv[2]}"></i></span><b>${t.name}</b><span class="num">${t.note}</span></button>`).join("")}</div></div>
     <div><h4>Цвет акцента</h4><div class="accents">${ACCENTS.map((a, i) => `<button data-acc="${i}" style="background:${isDark()?a[2]:a[1]}" aria-pressed="${st.accent===i}" title="${a[0]}" aria-label="${a[0]}"></button>`).join("")}</div></div>
     <div><h4>Звук</h4><div class="inline" style="align-items:center"><button class="ib" id="sndT" aria-pressed="${st.sound}">${st.sound?"Звуки включены":"Звуки выключены"}</button><label class="num" for="vol">Громкость</label><input id="vol" type="range" min="0.1" max="1" step="0.05" value="${st.volume ?? .7}" style="flex:1 1 140px"></div></div>
-    <div><h4>Окно</h4><div class="inline"><button class="ib" id="focusT" aria-pressed="${!!st.focus}">Режим фокуса (Ctrl+\\)</button><button class="ib" id="c1T" aria-pressed="${!!st.noC1}">Свернуть столбец разделов</button><button class="ib" id="welcomeT">Добавить проект «Знакомство» заново</button></div></div>
+    <div><h4>Окно</h4><div class="inline"><button class="ib" id="focusT" aria-pressed="${!!st.focus}">Режим фокуса (Ctrl+\\)</button><button class="ib" id="c1T" aria-pressed="${!!st.noC1}">Свернуть столбец разделов</button><button class="ib" id="keysT">Сочетания клавиш</button><button class="ib" id="welcomeT">Добавить проект «Знакомство» заново</button></div></div>
     ${await appSection()}
     <p class="muted">${store.mode==="db" ? "Данные хранятся в вашем личном хранилище этого артефакта и синхронизируются между вашими устройствами." : "Хранилище Claude недоступно — данные лежат только в этом браузере. Сделайте экспорт, чтобы не потерять."}</p>`, [], "narrow");
   const m = $("#modal");
@@ -1665,6 +1690,7 @@ async function openSettings(){
   $("#focusT").onclick = e => { toggleFocus(); e.currentTarget.setAttribute("aria-pressed", !!st.focus); };
   $("#c1T").onclick = e => { toggleC1(); e.currentTarget.setAttribute("aria-pressed", !!st.noC1); };
   wireAppSection(m);
+  $("#keysT").onclick = () => openKeys();
   $("#welcomeT").onclick = () => { const id = seedWelcome(); fixOrder(); closeModal(true); sfx("create"); openPage(id, true); toast("Проект «Знакомство» добавлен."); };
 }
 
