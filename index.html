@@ -1657,6 +1657,8 @@ function openKeys(){
 const DISK_ROOT = "~/Холст";
 const diskOn = () => inApp() && !!S.settings?.disk && !!caps.desktop.fs;
 let diskMap = {}; try{ diskMap = JSON.parse(localStorage.getItem("holst:diskmap") || "{}"); }catch(e){}
+for(const k in diskMap) if(typeof diskMap[k] === "string") diskMap[k] = { path:diskMap[k], h:"", at:0 };
+const hashStr = t => { let h = 5381; for(let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + ":" + t.length; };
 const diskT = {}; let diskWarned = false;
 const fsName = t => (String(t || "").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/^\.+/, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Без названия");
 function diskPath(p){
@@ -1672,21 +1674,82 @@ function diskMd(p){
 function diskSaveMap(){ try{ localStorage.setItem("holst:diskmap", JSON.stringify(diskMap)); }catch(e){} }
 function diskFail(e){ if(diskWarned) return; diskWarned = true; toast("Не получилось записать в папку на диске: " + esc(String(e && e.message || e).slice(0, 120))); }
 async function diskWrite(id){
-  const fs = caps.desktop.fs, p = S.pages[id], old = diskMap[id];
+  const fs = caps.desktop.fs, p = S.pages[id], old = diskMap[id]?.path;
   try{
     if(!p || p.trashed){ if(old && await fs.exists(old)) await caps.desktop.shell.trashItem(old).catch(() => {}); delete diskMap[id]; diskSaveMap(); return; }
     const path = diskPath(p);
     await fs.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive:true });
-    await fs.writeFile(path, diskMd(p), "utf8");
+    const text = diskMd(p);
+    await fs.writeFile(path, text, "utf8");
     if(old && old !== path && await fs.exists(old)){
       const txt = await fs.readFile(old, "utf8").catch(() => "");
       if(txt.includes(`holst: ${id}`)) await caps.desktop.shell.trashItem(old).catch(() => {});
       descendants(id).forEach(c => diskQueue(c.id));
     }
-    diskMap[id] = path; diskSaveMap();
+    diskMap[id] = { path, h:hashStr(text), at:Date.now() }; diskSaveMap();
   }catch(e){ diskFail(e); }
 }
 function diskQueue(id){ if(!diskOn()) return; clearTimeout(diskT[id]); diskT[id] = setTimeout(() => diskWrite(id), 1500); }
+
+/* back from disk: edits and new .md files made outside Holst */
+let diskScanning = false;
+async function diskWalk(dir, out){
+  const fs = caps.desktop.fs;
+  for(const e of await fs.readdir(dir).catch(() => [])){
+    if(e.name.startsWith(".")) continue;
+    const p = dir + "/" + e.name;
+    if(e.isDirectory) await diskWalk(p, out); else if(e.isFile && /\.md$/i.test(e.name)) out.push(p);
+  }
+  return out;
+}
+function splitMd(text){
+  const t = text.replace(/\r/g, "");
+  const fm = t.match(/^---\n([\s\S]*?)\n---\n?/), id = fm && (fm[1].match(/^holst:\s*(\S+)/m) || [])[1];
+  let body = fm ? t.slice(fm[0].length) : t, title = null;
+  const h = body.match(/^\s*# (.+)\n?/); if(h){ title = h[1].trim(); body = body.slice(h[0].length); }
+  return { id, title, body:body.replace(/^\n+/, "") };
+}
+function catForPath(path){
+  const seg = path.slice(DISK_ROOT.length + 1).split("/");
+  const pr = S.settings.projects.find(x => fsName(x.name) === seg[0]);
+  const c = pr && S.settings.cats.find(x => x.project === pr.id && fsName(x.name) === seg[1]);
+  return c ? c.id : S.settings.curCat;
+}
+async function diskScan(){
+  if(!diskOn() || diskScanning) return; diskScanning = true;
+  const fs = caps.desktop.fs; let changed = [], added = [];
+  try{
+    for(const path of await diskWalk(DISK_ROOT, [])){
+      const text = await fs.readFile(path, "utf8").catch(() => null); if(text == null) continue;
+      const md = splitMd(text), p = md.id && S.pages[md.id];
+      if(md.id && !p) continue;
+      if(p){
+        const m = diskMap[p.id];
+        if(p.trashed || (m && m.h === hashStr(text)) || (m && m.path !== path)) continue;
+        if(m && p.updatedAt > m.at + 500){
+          const copy = path.replace(/\.md$/i, " (с диска).md");
+          if(!await fs.exists(copy)) await fs.writeFile(copy, (md.title ? `# ${md.title}\n\n` : "") + md.body, "utf8");
+          diskMap[p.id].h = hashStr(text); diskQueue(p.id); continue;
+        }
+        p.note = sanitize(mdToHtml(md.body)); if(md.title != null) p.title = md.title;
+        diskMap[p.id] = { path, h:hashStr(text), at:Date.now() }; touch(p); changed.push(p);
+      } else {
+        const id = uid(), name = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/i, "");
+        const pg = S.pages[id] = normPage({ id, title:md.title || name, note:sanitize(mdToHtml(md.body)), canvases:["note"], cat:catForPath(path), parent:null, updatedAt:Date.now() });
+        S.settings.order.unshift(id);
+        const tagged = `---\nholst: ${id}\n---\n` + text;
+        await fs.writeFile(path, tagged, "utf8");
+        diskMap[id] = { path, h:hashStr(tagged), at:0 }; touch(pg); added.push(pg);
+      }
+    }
+  }catch(e){ diskFail(e); }
+  finally{ diskScanning = false; }
+  if(!changed.length && !added.length) return;
+  diskSaveMap(); if(added.length) touchSettings();
+  if(changed.some(p => p.id === S.cur) && S.view === "note" && !editorFocused) renderMain();
+  renderSide();
+  toast([changed.length ? `С диска обновлено: ${changed.length}` : "", added.length ? `новых страниц: ${added.length}` : ""].filter(Boolean).join(", ") + ".");
+}
 async function diskSyncAll(){
   const fs = caps.desktop.fs; diskWarned = false;
   await fs.mkdir(DISK_ROOT, { recursive:true });
@@ -1736,7 +1799,9 @@ async function desktopInit(){
     { label:"Справка", submenu:[ { label:"Сочетания клавиш", accelerator:"CmdOrCtrl+/", click:() => openKeys() } ] }
   ]).catch(() => {});
   if(S.settings.gkey && await d.permissions.state("shortcuts").catch(() => "") === "granted") setGlobalKey(true);
-  if(S.settings.disk && await d.permissions.state("full-access").catch(() => "") === "granted") diskSyncAll().catch(diskFail);
+  if(S.settings.disk && await d.permissions.state("full-access").catch(() => "") === "granted") diskScan().then(() => diskSyncAll()).catch(diskFail);
+  addEventListener("focus", () => diskScan());
+  setInterval(() => diskScan(), 15000);
 }
 async function appSection(){
   const d = caps.desktop;
