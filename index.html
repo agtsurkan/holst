@@ -1,5 +1,5 @@
 <title>Холст</title>
-<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["shortcuts"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["shortcuts", "full-access"]}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -463,6 +463,12 @@ svg{flex:none}
 .krow:last-child{border-bottom:0}
 .krow>span:last-child{color:var(--muted);text-align:right}
 kbd{font:12px var(--f-mono);padding:1px 6px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;background:var(--bg);white-space:nowrap}
+.dict-pill{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100% - 32px));padding:8px 8px 8px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);box-shadow:0 8px 28px rgba(0,0,0,.14);font-size:14px;z-index:20}
+.dict-pill .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.dict-pill .dot{width:9px;height:9px;border-radius:50%;background:var(--danger);flex:0 0 auto;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.icon-btn.rec{color:var(--danger);background:rgba(201,60,60,.12)}
+@media (prefers-reduced-motion:reduce){.dict-pill .dot{animation:none}}
 </style>
 
 <div class="app" id="app">
@@ -540,6 +546,7 @@ const IC = {
   map: ic('<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5.5" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="18" cy="18.5" r="2"/><path d="M8.5 12H16M8.2 10.6C11 6.8 13 5.6 16 5.5M8.2 13.4C11 17.2 13 18.4 16 18.5"/>'),
   slides: ic('<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M12 16.5v3.5M8.5 20h7"/>'),
   sticker: ic('<path d="M20.5 12A8.5 8.5 0 1 1 12 3.5h3.2l5.3 5.3z"/><path d="M15.2 3.5v5.3h5.3"/><path d="M8.7 14.3a4.2 4.2 0 0 0 6.6 0"/><path d="M9 10.2h.01M14.6 10.2h.01"/>'),
+  mic: ic('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>'),
   spark: ic('<path d="M11 3.5 12.9 9 18.5 11 12.9 13 11 18.5 9.1 13 3.5 11 9.1 9z"/><path d="M19 3.5v3.5M17.25 5.25h3.5"/>'),
   share: ic('<path d="M12 14.5V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12.5v7h14v-7"/>'),
   more: ic('<circle cx="5.5" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="18.5" cy="12" r=".9"/>'),
@@ -626,7 +633,7 @@ const STK_TABS = [["recent","Недавние"],["hog","Ёж"],["signs","Зна�
 /* ============ state ============ */
 const S = { pages:{}, game:null, settings:null, cur:null, view:"note", screen:"page" };
 const store = { mode:"local", col:null, db:null, ready:false };
-const caps = { sample:null, downloads:null, assets:null, mcp:null, desktop:null };
+const caps = { sample:null, downloads:null, assets:null, mcp:null, desktop:null, dictation:null };
 
 function defaultGame(){
   return { updatedAt:Date.now(), coins:0, dust:0, boost:false, lastSeen:dayKey(),
@@ -652,6 +659,7 @@ function touchSettings(){ S.settings.updatedAt = Date.now(); markDirty("settings
 function touchGame(){ S.game.updatedAt = Date.now(); markDirty("game"); }
 async function flush(key){
   const body = keyBody(key);
+  if(key.startsWith("page_")) diskQueue(key.slice(5));
   if(store.mode !== "db"){
     try{ if(body) localStorage.setItem("holst:"+key, ser(body)); else localStorage.removeItem("holst:"+key); setStatus("saved"); }
     catch(e){ setStatus("error"); toast("Браузер не дал сохранить — место в его хранилище закончилось."); }
@@ -678,8 +686,8 @@ function withTimeout(p, ms){ return Promise.race([p, new Promise((_, rej)=>setTi
 async function getCaps(){
   if(!(window.claude && typeof window.claude.use === "function")) return {};
   const safe = n => claude.use(n).catch(() => null);
-  const [db, user, sample, downloads, assets, mcp, desktop] = await Promise.all(["db","user","sample","downloads","assets","mcp","desktop"].map(safe));
-  Object.assign(caps, { sample, downloads, assets, mcp, desktop });
+  const [db, user, sample, downloads, assets, mcp, desktop, dictation] = await Promise.all(["db","user","sample","downloads","assets","mcp","desktop","dictation"].map(safe));
+  Object.assign(caps, { sample, downloads, assets, mcp, desktop, dictation });
   return { db, user };
 }
 
@@ -1457,8 +1465,9 @@ function renderTrash(v){
 }
 
 /* ============ export / import ============ */
+function backupJSON(){ return JSON.stringify(JSON.parse(ser({ app:"holst", v:3, exportedAt:new Date().toISOString(), pages:S.pages, order:S.settings.order, projects:S.settings.projects, cats:S.settings.cats, game:S.game })), null, 1); }
 $("#exportBtn").addEventListener("click", async () => {
-  const data = JSON.stringify(JSON.parse(ser({ app:"holst", v:3, exportedAt:new Date().toISOString(), pages:S.pages, order:S.settings.order, projects:S.settings.projects, cats:S.settings.cats, game:S.game })), null, 1);
+  const data = backupJSON();
   const name = `holst-${dayKey()}.json`;
   if(caps.downloads){
     try{ await caps.downloads.save({ filename:name, data }); toast("Резервная копия сохранена."); sfx("accept"); return; }
@@ -1606,6 +1615,48 @@ function openKeys(){
   openModal("Сочетания клавиш", `<div class="keys">${KEYS.map(([h, rows]) => `<section><h4>${h}</h4>${rows.map(([a, b]) => `<div class="krow"><span>${k(a)}</span><span>${esc(b)}</span></div>`).join("")}</section>`).join("")}</div>`, [], "narrow");
 }
 
+/* ============ folder on disk (desktop app) ============ */
+const DISK_ROOT = "~/Холст";
+const diskOn = () => inApp() && !!S.settings?.disk && !!caps.desktop.fs;
+let diskMap = {}; try{ diskMap = JSON.parse(localStorage.getItem("holst:diskmap") || "{}"); }catch(e){}
+const diskT = {}; let diskWarned = false;
+const fsName = t => (String(t || "").replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").replace(/^\.+/, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Без названия");
+function diskPath(p){
+  const c = catOf(p.cat), pr = c && projOf(c.project);
+  const chain = ancestors(p).map(a => fsName(a.title));
+  const base = fsName(p.title), clash = livePages().some(x => x.id !== p.id && x.cat === p.cat && fsName(x.title) === base && x.parent === p.parent && x.id < p.id);
+  return [DISK_ROOT, fsName(pr?.name || "Проект"), fsName(c?.name || "Раздел"), ...chain, base + (clash ? " · " + p.id.slice(0, 4) : "") + ".md"].join("/");
+}
+function diskMd(p){
+  const meta = ["---", `holst: ${p.id}`, `updated: ${new Date(p.updatedAt).toISOString()}`, "---", ""].join("\n");
+  return meta + `# ${p.title || "Без названия"}\n\n` + htmlToMd(p.note || "") + "\n";
+}
+function diskSaveMap(){ try{ localStorage.setItem("holst:diskmap", JSON.stringify(diskMap)); }catch(e){} }
+function diskFail(e){ if(diskWarned) return; diskWarned = true; toast("Не получилось записать в папку на диске: " + esc(String(e && e.message || e).slice(0, 120))); }
+async function diskWrite(id){
+  const fs = caps.desktop.fs, p = S.pages[id], old = diskMap[id];
+  try{
+    if(!p || p.trashed){ if(old && await fs.exists(old)) await caps.desktop.shell.trashItem(old).catch(() => {}); delete diskMap[id]; diskSaveMap(); return; }
+    const path = diskPath(p);
+    await fs.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive:true });
+    await fs.writeFile(path, diskMd(p), "utf8");
+    if(old && old !== path && await fs.exists(old)){
+      const txt = await fs.readFile(old, "utf8").catch(() => "");
+      if(txt.includes(`holst: ${id}`)) await caps.desktop.shell.trashItem(old).catch(() => {});
+      descendants(id).forEach(c => diskQueue(c.id));
+    }
+    diskMap[id] = path; diskSaveMap();
+  }catch(e){ diskFail(e); }
+}
+function diskQueue(id){ if(!diskOn()) return; clearTimeout(diskT[id]); diskT[id] = setTimeout(() => diskWrite(id), 1500); }
+async function diskSyncAll(){
+  const fs = caps.desktop.fs; diskWarned = false;
+  await fs.mkdir(DISK_ROOT, { recursive:true });
+  for(const p of Object.values(S.pages)) await diskWrite(p.id);
+  await fs.writeFile(DISK_ROOT + "/.холст-копия.json", backupJSON(), "utf8");
+  return livePages().length;
+}
+
 /* ============ desktop app ============ */
 const inApp = () => !!(caps.desktop && caps.desktop.window);
 const GKEY = "Alt+Shift+N";
@@ -1647,10 +1698,12 @@ async function desktopInit(){
     { label:"Справка", submenu:[ { label:"Сочетания клавиш", accelerator:"CmdOrCtrl+/", click:() => openKeys() } ] }
   ]).catch(() => {});
   if(S.settings.gkey && await d.permissions.state("shortcuts").catch(() => "") === "granted") setGlobalKey(true);
+  if(S.settings.disk && await d.permissions.state("full-access").catch(() => "") === "granted") diskSyncAll().catch(diskFail);
 }
 async function appSection(){
   const d = caps.desktop;
-  if(inApp()) return `<div><h4>Приложение</h4><div class="inline" style="align-items:center"><button class="ib" id="gkeyT" aria-pressed="${!!S.settings.gkey}">Быстрая заметка из любого окна (${GKEY.replace(/\+/g, " + ")})</button></div></div>`;
+  if(inApp()) return `<div><h4>Приложение</h4><div class="inline" style="align-items:center"><button class="ib" id="gkeyT" aria-pressed="${!!S.settings.gkey}">Быстрая заметка из любого окна (${GKEY.replace(/\+/g, " + ")})</button></div>
+    <div class="inline" style="align-items:center;margin-top:8px"><button class="ib" id="diskT" aria-pressed="${!!S.settings.disk}">Копия страниц в папке ${DISK_ROOT}</button>${S.settings.disk ? `<button class="ib" id="diskO">Показать папку</button>` : ""}<span class="num">Каждая страница — файл .md, обновляется при правке; главная копия остаётся в Холсте</span></div></div>`;
   const st = d && d.install ? await d.install.state().catch(() => "unavailable") : "unavailable";
   if(st === "available") return `<div><h4>Приложение</h4><div class="inline" style="align-items:center"><button class="ib" id="instT">Установить Холст на компьютер</button><span class="num">Своё окно и значок, меню и быстрая заметка по сочетанию клавиш</span></div></div>`;
   if(st === "installed" && d.install.open) return `<div><h4>Приложение</h4><div class="inline"><button class="ib" id="instO">Открыть приложение Холст</button></div></div>`;
@@ -1660,6 +1713,19 @@ function wireAppSection(m){
   const d = caps.desktop;
   const inst = m.querySelector("#instT"); if(inst) inst.onclick = async () => { const r = await d.install.request().catch(() => "failed"); if(r === "installed") toast("Холст устанавливается — откройте его из списка приложений."); else if(r === "failed" || r === "unavailable") toast("Установить не получилось — попробуйте из меню артефакта в приложении Claude."); };
   const op = m.querySelector("#instO"); if(op) op.onclick = () => d.install.open().catch(() => {});
+  const dk = m.querySelector("#diskT"); if(dk) dk.onclick = async e => {
+    const btn = e.currentTarget, on = !S.settings.disk;
+    if(on){
+      const st = await d.permissions.request(["full-access"]).catch(() => ({}));
+      if(st["full-access"] !== "granted"){ toast(st["full-access"] === "denied" ? "Доступ к файлам не разрешён — включите его в «Разрешениях» приложения." : "Доступ к файлам здесь недоступен."); return; }
+      btn.textContent = "Записываю…";
+      try{ S.settings.disk = true; touchSettings(); const n = await diskSyncAll(); toast(`Готово: ${n} страниц в папке ${DISK_ROOT}.`); sfx("accept"); }
+      catch(err){ S.settings.disk = false; touchSettings(); diskFail(err); }
+      openSettings(); return;
+    }
+    S.settings.disk = false; touchSettings(); toast("Копия в папке больше не обновляется — файлы остались на месте."); openSettings();
+  };
+  const dko = m.querySelector("#diskO"); if(dko) dko.onclick = () => d.shell.showItemInFolder(DISK_ROOT).catch(() => toast("Папку открыть не получилось."));
   const gk = m.querySelector("#gkeyT"); if(gk) gk.onclick = async e => {
     const btn = e.currentTarget, on = !S.settings.gkey;
     const ok = await setGlobalKey(on);
@@ -1707,6 +1773,7 @@ function renderTop(){
   else top.innerHTML = `<div class="ctab-row" role="tablist" aria-label="Холсты страницы">${p.canvases.map(k => `<button class="ctab" role="tab" data-v="${k}" aria-selected="${S.view === k}">${IC[k]}<span>${CNAMES[k]}</span>${p.canvases.length > 1 ? `<span class="xc" data-x="${k}" title="Скрыть холст — содержимое сохранится" aria-label="Скрыть холст">×</span>` : ""}</button>`).join("")}<button class="icon-btn sm" id="addCanvas" title="Добавить холст" aria-label="Добавить холст">${IC.plus}</button></div>
     <span class="sp"></span><span class="status" id="status"></span>
     <button class="icon-btn" id="stkBtn" title="Наклейки" aria-label="Наклейки">${IC.sticker}</button>
+    ${S.view === "note" && caps.dictation ? `<button class="icon-btn" id="micTop" title="Диктовать в заметку" aria-label="Диктовать" aria-pressed="false">${IC.mic}</button>` : ""}
     ${S.view !== "slides" ? `<button class="icon-btn" id="aiTop" title="Попросить ИИ" aria-label="Попросить ИИ">${IC.spark}</button>` : ""}
     <button class="icon-btn" id="shareBtn" title="Поделиться ссылкой" aria-label="Поделиться">${IC.share}</button>
     <button class="icon-btn" id="moreBtn" title="Ещё" aria-label="Ещё">${IC.more}</button>`;
@@ -1724,6 +1791,7 @@ function renderTop(){
     S.view = b.dataset.v; p.view = S.view; touch(p); sfx("tab"); renderTop(); renderMain();
   });
   $("#stkBtn").addEventListener("click", e => openStickers(e.currentTarget, p));
+  $("#micTop")?.addEventListener("click", () => noteApi && noteApi.dict && noteApi.dict());
   $("#aiTop")?.addEventListener("click", () => { if(S.view === "note") (noteApi && noteApi.ai ? noteApi.ai() : aiEdit(p)); else { const b = surfaceEl.querySelector('[data-ai],[data-a="ai"]'); if(b) b.click(); else aiEdit(p); } });
   $("#shareBtn").addEventListener("click", () => openShare(p));
   $("#moreBtn").addEventListener("click", e => openPageMenu(e.currentTarget, p));
@@ -2077,7 +2145,54 @@ function renderNote(p, s){
       if(aiBar) aiBar.innerHTML = `<div class="ai-row"><span class="ai-st" style="color:var(--danger)">${aiError(e)}</span><button class="icon-btn sm" data-x aria-label="Закрыть">×</button></div>`; sfx("error");
     }
   }
+  /* dictation: words land at the caret */
+  let dictRange = null, dictPill = null;
+  const dictBtn = () => $("#micTop");
+  function dictAnchor(){
+    const sel = getSelection();
+    if(sel.rangeCount && ed.contains(sel.anchorNode)) return sel.getRangeAt(0).cloneRange();
+    let last = ed.lastElementChild;
+    if(!last || !/^(P|H1|H2|H3|LI|BLOCKQUOTE)$/.test(last.tagName) || last.textContent.trim()){ last = document.createElement("p"); last.appendChild(document.createElement("br")); ed.appendChild(last); }
+    const r = document.createRange(); r.selectNodeContents(last); r.collapse(false); return r;
+  }
+  function dictPut(text){
+    if(!dictRange || !text) return;
+    const blk = dictRange.startContainer.nodeType === 1 ? dictRange.startContainer : dictRange.startContainer.parentElement;
+    const before = (() => { const r = document.createRange(); r.setStart(blk.closest("p,h1,h2,h3,li,blockquote,div") || ed, 0); r.setEnd(dictRange.startContainer, dictRange.startOffset); return r.toString(); })();
+    if(!before.trim()) text = text.replace(/^\s+/, "");
+    dictRange.deleteContents();
+    const br = blk.closest("p,h1,h2,h3,li,blockquote")?.querySelector(":scope > br:only-child"); if(br) br.remove();
+    const tn = document.createTextNode(text); dictRange.insertNode(tn);
+    dictRange.setStartAfter(tn); dictRange.collapse(true);
+    if(document.activeElement === ed){ const sel = getSelection(); sel.removeAllRanges(); sel.addRange(dictRange); }
+    save();
+  }
+  function dictShow(t){
+    if(!dictPill){ dictPill = document.createElement("div"); dictPill.className = "dict-pill"; dictPill.setAttribute("role", "status"); s.appendChild(dictPill); }
+    dictPill.innerHTML = `<span class="dot"></span><span class="t"></span><button class="ib sm">Стоп</button>`;
+    $(".t", dictPill).textContent = t || "Слушаю…";
+    $("button", dictPill).onclick = () => caps.dictation.stop().catch(() => {});
+  }
+  const DICT_WHY = { not_granted:"Диктовка выключена для Холста — включите её в меню «Разрешения» артефакта.", unavailable:"Диктовка здесь недоступна — она работает в Chrome и приложении Claude.", rate_limited:"Микрофон занят — попробуйте через минуту.", upstream_error:"Микрофон или распознавание дали сбой — попробуйте ещё раз.", time_limit:"Диктовка остановлена: прошло 60 минут." };
+  if(caps.dictation){
+    const d = caps.dictation;
+    cleanup.push(d.onPartial(({ text }) => { if(dictPill) $(".t", dictPill).textContent = text || "Слушаю…"; }));
+    cleanup.push(d.onFinal(({ text }) => dictPut(text)));
+    cleanup.push(d.onState(({ state, reason }) => {
+      const b = dictBtn(); if(b){ b.setAttribute("aria-pressed", state !== "idle"); b.classList.toggle("rec", state === "listening"); }
+      if(state === "listening" || state === "starting") dictShow(state === "starting" ? "Включаю микрофон…" : "");
+      if(state === "idle"){ dictPill?.remove(); dictPill = null; dictRange = null; if(reason && DICT_WHY[reason]) toast(DICT_WHY[reason]); else if(reason && !["stopped","viewer_stopped","hidden","dismissed"].includes(reason)) toast(DICT_WHY.upstream_error); }
+    }));
+    cleanup.push(() => { if(d.active()) d.stop().catch(() => {}); });
+  }
   noteApi = {
+    dict: () => {
+      const d = caps.dictation; if(!d) return;
+      if(d.active()){ d.stop().catch(() => {}); return; }
+      const pr = d.start();
+      dictRange = dictAnchor(); sfx("tap");
+      pr.catch(() => {});
+    },
     ai: aiOpen,
     renderDecor: fresh => drawDecor(fresh),
     center: () => { const r = wrap.getBoundingClientRect(), sr = scroller.getBoundingClientRect(), n = p.decor.length % 4; return { x:Math.max(0, Math.min(wrap.clientWidth - 90, wrap.clientWidth - 150 - n*18)), y:Math.max(0, sr.top - r.top + 40 + n*26) }; }
