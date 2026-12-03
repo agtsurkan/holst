@@ -36,7 +36,7 @@
   --sw1:#8C9BFF; --sw2:#FFB547; --sw3:#4CC38A; --sw4:#F07AC0; --sw5:#A994FF; --sw6:#9298AA; --mark:rgba(255,204,0,.25); color-scheme:dark }
 /* "Лён" — warm paper for long reading, serif in notes */
 :root[data-skin="linen"]{ --bg:#EBE6DC; --chrome-2:#F0ECE4; --panel:#FAF7F1; --panel-2:#EFE9DE; --line:#DDD5C7; --line-2:#CFC5B4; --fg:#2A251E; --muted:#6E655A; --canvas:#FAF7F1; --grid:rgba(42,37,30,.08); --edge:#CBBFAE; --hover:rgba(42,37,30,.05); --sel:rgba(42,37,30,.08); --f-note:"Literata",Georgia,serif; --mark:rgba(230,170,40,.33) }
-html,body{height:100%}
+html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--fg);font:14.5px/1.5 var(--f-body);overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -98,6 +98,32 @@ svg{flex:none}
 .list-i:hover .addsub,.list-i:focus-visible .addsub{opacity:1}
 .list-i .addsub:hover{background:var(--line);color:var(--fg)}
 @media (hover:none){.list-i .addsub{display:none}}
+.fold-ic{display:inline-grid;place-items:center;color:var(--muted)}
+.fold-ic svg{width:15px;height:15px}
+.fold-ic.tinted{color:var(--cc)}
+.fold-ic.tinted svg{fill:color-mix(in srgb,var(--cc) 22%,transparent)}
+.list-i .pic{display:inline-grid;place-items:center;width:18px;height:18px;flex:0 0 18px}
+.list-i .pic svg{width:18px;height:18px}
+.sec-colors{display:flex;gap:7px;flex-wrap:wrap;padding:2px 0}
+.sw.none{background:linear-gradient(135deg,transparent 45%,var(--danger) 45% 55%,transparent 55%),var(--panel)!important}
+.cover{height:170px;position:relative;margin:0}
+.cover-btn{position:absolute;right:16px;bottom:12px;border:0;border-radius:8px;padding:5px 10px;font-size:12.5px;background:rgba(255,255,255,.82);color:#1C1F29;opacity:0;transition:opacity .15s}
+.cover:hover .cover-btn,.cover-btn:focus-visible{opacity:1}
+.note-wrap.has-cover{padding-top:22px}
+.picon{display:block;width:78px;height:78px;border:0;background:transparent;padding:0;margin:0 0 6px -4px;border-radius:16px;transition:transform .18s}
+.picon:hover{transform:scale(1.05) rotate(-3deg);background:var(--hover)}
+.picon svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.14))}
+.note-wrap.has-cover.has-icon{padding-top:1px}
+.note-wrap.has-cover .picon{margin-top:-44px;position:relative;z-index:4}
+.page-acts{display:flex;gap:4px;margin:0 0 6px -8px;opacity:0;transition:opacity .15s;min-height:28px}
+.note-wrap:hover .page-acts,.page-acts:focus-within{opacity:1}
+@media (hover:none){.page-acts{opacity:1}}
+.page-acts button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:4px 8px;border-radius:7px}
+.page-acts button:hover{background:var(--hover);color:var(--fg)}
+.page-acts svg{width:15px;height:15px}
+.covers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:2px 2px 6px}
+.covers button{height:42px;border-radius:9px;border:1px solid var(--line)}
+.covers button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}
 .crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px;font-size:12.5px;color:var(--muted)}
 .crumbs button{border:0;background:transparent;color:var(--muted);padding:1px 4px;border-radius:5px;font-size:12.5px}
 .crumbs button:hover{background:var(--hover);color:var(--fg)}
@@ -742,13 +768,13 @@ function subscribe(){
 function seedWelcome(){
   const st = S.settings;
   const pr = { id:uid(), name:"Знакомство" }, pr2 = { id:uid(), name:"Идеи" };
-  const cA = { id:uid(), project:pr.id, name:"Как это работает" }, cB = { id:uid(), project:pr.id, name:"Мои заметки" }, cC = { id:uid(), project:pr2.id, name:"Входящие" };
+  const cA = { id:uid(), project:pr.id, name:"Как это работает" }, cB = { id:uid(), project:pr.id, name:"Мои заметки", color:"sw3" }, cC = { id:uid(), project:pr2.id, name:"Входящие" };
   st.projects.unshift(pr); if(!st.projects.some(x => x.name === "Идеи")){ st.projects.push(pr2); st.cats.push(cC); }
   st.cats.push(cA, cB);
   const a = uid(), b = uid(), c = uid(), d = uid();
   const n1 = uid(), n2 = uid(), n3 = uid(), n4 = uid(), n5 = uid();
   const tip = (w, t) => `<mark data-tip="${esc(t)}">${w}</mark>`;
-  S.pages[a] = normPage({ id:a, cat:cA.id, title:"Привет", sphere:"mind", canvases:["note","board","map","slides"], view:"note", updatedAt:Date.now(),
+  S.pages[a] = normPage({ id:a, cat:cA.id, cover:"dawn", title:"Привет", sphere:"mind", canvases:["note","board","map","slides"], view:"note", updatedAt:Date.now(),
     decor:[{ id:uid(), s:"hog-wave", x:600, y:-6 }],
     note: `<p>Холст — место для заметок, схем, карт мыслей и слайдов. Всё хранится в вашем личном хранилище и само синхронизируется между устройствами.</p><h2>Подсказки</h2><p>Слова ${tip("курсивом с жёлтой чертой","Это подсказка. Сделать свою просто: выделите слова и нажмите «Подсказка».")} — подсказки: наведите, и Холст объяснит. Попробуйте: ${tip("проекты","Вкладки в самом верху окна. Двойной щелчок — переименовать, «+» — новый проект.")}, ${tip("разделы","Левый столбец. Страницы можно перетаскивать из раздела в раздел.")}, ${tip("холсты","Вкладки над листом: заметка, схема, карта, слайды. «+» добавляет недостающий.")} и ${tip("наклейки","Значок со смайликом справа над листом. Наклейку можно утащить в любое место листа.")}.</p><h2>Как писать</h2><p>Начните пустую строку с «/» — откроется меню блоков. Выделите текст — появятся кнопки оформления. Работают и привычные сокращения: <code>#</code>, <code>-</code>, <code>[]</code>, <code>&gt;</code> с пробелом. Две скобки <code>[[</code> — ссылка на другую страницу, например на <a class="plink" data-page="${b}">Как устроен Путь</a>.</p><h2>Попробуйте за минуту</h2><ul class="check"><li>Отметьте этот пункт — страница привязана к сфере «Разум», галочка даёт опыт</li><li>Отметьте ещё пару подряд и прислушайтесь: список дел звучит как мелодия</li><li>Откройте холст «Карта» и щёлкните по любой ветке</li><li>Перетащите ежа в другое место листа</li><li>Загляните в «Путь» слева внизу и задайте намерение на сегодня</li></ul><h2>Рисуйте где угодно</h2><p>Кнопка с пером в правом нижнем углу рисует прямо поверх текста. На схеме можно попросить ИИ нарисовать что-нибудь от руки.</p><blockquote>${tip("ИИ","Значок с искрой над листом. Правка не применяется сама: вы видите «было / стало» и решаете.")} переписывает заметку, строит схему или карту. Ничего не меняется без вашего «Принять».</blockquote><p>Ctrl+\\ — свернуть столбцы (они выглянут, если подвести мышь к левому краю), Ctrl+K — поиск.</p>`,
     board:{ view:{x:40,y:120,k:1}, strokes:[], shapes:[
@@ -765,7 +791,7 @@ function seedWelcome(){
       { id:uid(), text:"Проверка", children:[] } ] } } });
   S.pages[b] = normPage({ id:b, cat:cA.id, parent:a, title:"Как устроен Путь", sphere:"body", updatedAt:Date.now()-1000, decor:[{ id:uid(), s:"plant", x:620, y:-4 }],
     note:`<p>Вместо задач — ${tip("сферы","Тело, Разум, Дом, Работа — переименуйте как удобно.")}. На каждый день — намерение на трёх уровнях.</p><ul><li><b>Идеально</b> — если полон сил: +30 XP, 3 монеты</li><li><b>Хорошо</b> — если средне: +20 XP, 2 монеты</li><li><b>Минимум</b> — если еле жив, 1–5 минут: +10 XP, 1 монета. Тоже победа.</li></ul><h2>Пыль отдыха</h2><p>Пропустили день — копится ${tip("пыль отдыха","До 7 за перерыв. Активируйте в «Пути» — следующее дело даст ×2 опыта.")}. Вернулись — она усиливает первое действие.</p><h2>Обратное планирование</h2><p>Если дело большое — представьте, что оно уже сделано. Какой был последний шаг? А перед ним? В форме намерения есть место для этого.</p><h2>Лавка</h2><p>Монеты тратятся на карточки самопоощрения и сундук со случайной наградой. Штрафов за траты нет.</p>` });
-  S.pages[c] = normPage({ id:c, cat:cB.id, title:"Неделя", sphere:"work", updatedAt:Date.now()-2000,
+  S.pages[c] = normPage({ id:c, cat:cB.id, icon:"check", title:"Неделя", sphere:"work", updatedAt:Date.now()-2000,
     note:`<h2>Фокус недели</h2><ul class="check"><li>Один важный разговор</li><li>Разобрать входящие</li><li>Прогулка без телефона</li></ul><h2>Заметки</h2><p>Что получилось, что нет — без оценок.</p>` });
   S.pages[d] = normPage({ id:d, cat:cB.id, title:"Откуда берутся идеи", updatedAt:Date.now()-3000, decor:[{ id:uid(), s:"bulb", x:610, y:110 }, { id:uid(), s:"star", x:20, y:300 }],
     note:`<p>Идея редко приходит готовой. Сначала замечаешь мелочь, потом задаёшь вопрос — и две далёкие вещи вдруг сходятся.</p><p>Самое важное стоит пометить — так, чтобы потом найти с одного взгляда. Для этого и есть наклейки.</p>` });
@@ -1035,7 +1061,7 @@ function renderProjects(){
 }
 function renderCats(){
   const cats = projCats();
-  $("#cats").innerHTML = cats.map(c => `<button class="list-i" data-cat="${c.id}" aria-current="${S.screen === "page" && S.settings.curCat === c.id}" title="Двойной щелчок — переименовать">${IC.folder}<span class="t">${esc(c.name)}</span><span class="n">${pagesIn(c.id).length || ""}</span></button>`).join("");
+  $("#cats").innerHTML = cats.map(c => `<button class="list-i" data-cat="${c.id}" aria-current="${S.screen === "page" && S.settings.curCat === c.id}" title="Двойной щелчок — переименовать"${c.color ? ` style="--cc:var(--${c.color})"` : ""}><span class="fold-ic${c.color ? " tinted" : ""}">${IC.folder}</span><span class="t">${esc(c.name)}</span><span class="n">${pagesIn(c.id).length || ""}</span><span class="addsub" data-cm="${c.id}" title="Цвет и действия" aria-label="Цвет и действия">${IC.more}</span></button>`).join("");
 }
 /* pages nest: p.parent points to a live page of the same section, anything else counts as top level */
 const parentOf = p => { const q = p && p.parent && S.pages[p.parent]; return q && !q.trashed && q.cat === p.cat && q.id !== p.id ? q : null; };
@@ -1045,12 +1071,13 @@ const ancestors = p => { const out = [], seen = new Set([p.id]); let q = parentO
 function renderPages(){
   const c = catOf(S.settings.curCat);
   $("#catLbl").textContent = c ? c.name : "";
+  $("#catLbl").style.color = c && c.color ? `var(--${c.color})` : "";
   const list = c ? pagesIn(c.id) : [], fold = S.settings.fold || {}, shown = new Set();
   const curPath = new Set(S.pages[S.cur] ? ancestors(S.pages[S.cur]).map(x => x.id) : []);
   const row = (p, d) => {
     if(shown.has(p.id)) return ""; shown.add(p.id);
     const kids = list.filter(x => parentOf(x)?.id === p.id), open = !fold[p.id] || curPath.has(p.id);
-    return `<button class="list-i" draggable="true" data-id="${p.id}" style="padding-left:${8 + d*16}px" aria-current="${S.screen === "page" && S.cur === p.id}">${kids.length ? `<span class="tw" data-tw="${p.id}" aria-expanded="${open}" title="${open ? "Свернуть" : "Развернуть"}">${IC.fold}</span>` : `<span class="tw leaf">${IC.page}</span>`}<span class="t${p.title ? "" : " untitled"}">${esc(p.title || "Без названия")}</span>${p.decor.length ? `<span class="mini-stk">${p.decor.slice(0, 2).map(d => stkSvg(d.s)).join("")}</span>` : ""}<span class="addsub" data-sub="${p.id}" title="Добавить подстраницу" aria-label="Добавить подстраницу">${IC.plus}</span></button>` +
+    return `<button class="list-i" draggable="true" data-id="${p.id}" style="padding-left:${8 + d*16}px" aria-current="${S.screen === "page" && S.cur === p.id}">${kids.length ? `<span class="tw" data-tw="${p.id}" aria-expanded="${open}" title="${open ? "Свернуть" : "Развернуть"}">${IC.fold}</span>` : ""}${p.icon && STK[p.icon] ? `<span class="pic">${stkSvg(p.icon)}</span>` : kids.length ? "" : `<span class="tw leaf">${IC.page}</span>`}<span class="t${p.title ? "" : " untitled"}">${esc(p.title || "Без названия")}</span>${p.decor.length ? `<span class="mini-stk">${p.decor.slice(0, 2).map(d => stkSvg(d.s)).join("")}</span>` : ""}<span class="addsub" data-sub="${p.id}" title="Добавить подстраницу" aria-label="Добавить подстраницу">${IC.plus}</span></button>` +
       (open ? kids.map(k => row(k, d + 1)).join("") : kids.map(k => { shown.add(k.id); descendants(k.id).forEach(x => shown.add(x.id)); return ""; }).join(""));
   };
   let html = list.filter(p => !parentOf(p)).map(p => row(p, 0)).join("");
@@ -1134,6 +1161,31 @@ function renameProject(btn, pr){
   });
 }
 $("#cats").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if(b && !e.target.closest("input")) { selectCat(b.dataset.cat); closeNav(); } });
+$("#cats").addEventListener("click", e => { const m = e.target.closest("[data-cm]"); if(m){ e.stopPropagation(); openCatMenu(m, catOf(m.dataset.cm)); } }, true);
+$("#cats").addEventListener("contextmenu", e => { const b = e.target.closest("[data-cat]"); if(b){ e.preventDefault(); openCatMenu(b.querySelector("[data-cm]") || b, catOf(b.dataset.cat)); } });
+const SEC_COLORS = ["sw1","sw2","sw3","sw4","sw5","sw6"];
+function openCatMenu(anchor, c){
+  if(!c) return;
+  togglePop(anchor, () => {
+    const n = pagesIn(c.id).length;
+    const el = popover(anchor, `<div class="field"><label>Цвет раздела</label><div class="sec-colors"><button class="sw none" data-col="" aria-pressed="${!c.color}" title="Без цвета" aria-label="Без цвета"></button>${SEC_COLORS.map(k => `<button class="sw" data-col="${k}" style="background:var(--${k})" aria-pressed="${c.color === k}" aria-label="Цвет"></button>`).join("")}</div></div>
+      <hr><button class="mi" data-ca="ren">${IC.text}Переименовать</button><button class="mi" data-ca="new">${IC.plus}Новая страница здесь</button>
+      <hr><button class="mi danger" data-ca="del"${n ? ` title="Сначала перенесите страницы"` : ""}>${IC.trash}${n ? `Удалить (в разделе ${n} стр.)` : "Удалить раздел"}</button>`, "menu");
+    el.addEventListener("click", e => {
+      const sw = e.target.closest("[data-col]");
+      if(sw){ c.color = sw.dataset.col || null; touchSettings(); sfx("tap"); el.querySelectorAll("[data-col]").forEach(x => x.setAttribute("aria-pressed", x === sw)); renderCats(); renderPages(); return; }
+      const b = e.target.closest("[data-ca]"); if(!b) return; const a = b.dataset.ca;
+      if(a === "ren"){ closePop(); const row = $(`[data-cat="${c.id}"]`); if(row) row.dispatchEvent(new MouseEvent("dblclick", { bubbles:true })); }
+      if(a === "new"){ closePop(); selectCat(c.id, true); newPage(); }
+      if(a === "del"){
+        if(n){ toast("В разделе есть страницы — сначала перенесите их или удалите."); sfx("error"); return; }
+        if(projCats().length < 2){ toast("Нужен хотя бы один раздел."); sfx("error"); return; }
+        if(b.dataset.armed !== "1"){ b.dataset.armed = "1"; b.lastChild.textContent = "Точно удалить?"; return; }
+        closePop(); S.settings.cats = S.settings.cats.filter(x => x.id !== c.id); ensureStructure(); selectCat(projCats()[0].id); toast("Раздел удалён."); sfx("del");
+      }
+    });
+  });
+}
 $("#cats").addEventListener("dblclick", e => {
   const b = e.target.closest("[data-cat]"); if(!b) return; const c = catOf(b.dataset.cat);
   inlineRename(b, c.name, v => {
@@ -1252,6 +1304,36 @@ function openStickers(anchor, p){
       addDecor(p, b.dataset.s, c.x, c.y);
     });
     el.addEventListener("dragstart", e => { const b = e.target.closest("[data-s]"); if(!b) return; e.dataTransfer.setData("text/x-holst-decor", b.dataset.s); e.dataTransfer.effectAllowed = "copy"; sfx("tap"); });
+  });
+}
+
+/* ============ page icon & cover ============ */
+const COVERS = {
+  dawn:{ n:"Рассвет", bg:"linear-gradient(120deg,#FBD3B0,#F7A8B8 48%,#B9B4F5)" },
+  sea:{ n:"Море", bg:"linear-gradient(135deg,#A8E0EC,#6C9CF0 60%,#4E63C9)" },
+  moss:{ n:"Мох", bg:"linear-gradient(135deg,#DDEFC6,#8CC69A 55%,#4F9A7E)" },
+  sand:{ n:"Песок", bg:"repeating-linear-gradient(45deg,#F4E9D6 0 14px,#ECDDC3 14px 28px)" },
+  dusk:{ n:"Сумерки", bg:"radial-gradient(circle at 22% 30%,#5664B5,#1B2140 70%)" },
+  dots:{ n:"Точки", bg:"radial-gradient(#C3C8D4 1.3px,transparent 1.6px) 0 0/16px 16px,#F2F3F6" },
+  peach:{ n:"Персик", bg:"linear-gradient(160deg,#FFE3C2,#FFB59A)" },
+  grid:{ n:"Тетрадь", bg:"linear-gradient(#D6DEF0 1px,transparent 1px) 0 0/100% 22px,linear-gradient(90deg,#D6DEF0 1px,transparent 1px) 0 0/22px 100%,#FAFBFE" } };
+function openIconPicker(anchor, p, done){
+  togglePop(anchor, () => {
+    let tab = "hog";
+    const el = popover(anchor, `<div class="seg" role="tablist">${STK_TABS.filter(t => t[0] !== "recent").map(([k, n]) => `<button data-st="${k}">${n}</button>`).join("")}</div><div class="sgrid" id="icgrid"></div>${p.icon ? `<button class="mi danger" data-rm="1">${IC.trash}Убрать значок</button>` : `<p>Значок виден у названия и в списке страниц</p>`}`, "spal");
+    const fill = () => { el.querySelectorAll("[data-st]").forEach(b => b.setAttribute("aria-pressed", b.dataset.st === tab)); $("#icgrid", el).innerHTML = Object.keys(STK).filter(k => STK[k].c === tab).map(k => `<button data-s="${k}" title="${esc(STK[k].n)}" aria-label="${esc(STK[k].n)}" style="cursor:pointer">${STK[k].svg}</button>`).join(""); };
+    fill();
+    el.addEventListener("click", e => {
+      const t = e.target.closest("[data-st]"); if(t){ tab = t.dataset.st; sfx("tab"); fill(); return; }
+      const b = e.target.closest("[data-s]"), rm = e.target.closest("[data-rm]"); if(!b && !rm) return;
+      p.icon = b ? b.dataset.s : null; touch(p); sfx(b ? "sticker" : "erase"); closePop(); renderPages(); done && done();
+    });
+  });
+}
+function openCoverPicker(anchor, p){
+  togglePop(anchor, () => {
+    const el = popover(anchor, `<div class="covers">${Object.entries(COVERS).map(([k, c]) => `<button data-cv="${k}" style="background:${c.bg}" aria-pressed="${p.cover === k}" title="${c.n}" aria-label="${c.n}"></button>`).join("")}</div>${p.cover ? `<button class="mi danger" data-cv="">${IC.trash}Убрать обложку</button>` : ""}`, "menu");
+    el.addEventListener("click", e => { const b = e.target.closest("[data-cv]"); if(!b) return; p.cover = b.dataset.cv || null; touch(p); sfx(p.cover ? "theme" : "erase"); closePop(); renderMain(); });
   });
 }
 
@@ -1560,7 +1642,9 @@ function blockCmd(ed, c){
 }
 function renderNote(p, s){
   const sp = p.sphere && sphere(p.sphere);
-  s.innerHTML = `<div class="scroll" id="nscroll"><div class="note-wrap" id="nwrap">
+  s.innerHTML = `<div class="scroll" id="nscroll">${p.cover && COVERS[p.cover] ? `<div class="cover" style="background:${COVERS[p.cover].bg}"><button class="cover-btn" id="coverBtn">Сменить обложку</button></div>` : ""}<div class="note-wrap${p.cover && COVERS[p.cover] ? " has-cover" : ""}${p.icon && STK[p.icon] ? " has-icon" : ""}" id="nwrap">
+    ${p.icon && STK[p.icon] ? `<button class="picon" id="iconBtn" title="Сменить значок" aria-label="Сменить значок">${stkSvg(p.icon)}</button>` : ""}
+    <div class="page-acts">${p.icon && STK[p.icon] ? "" : `<button id="addIcon">${IC.sticker}Значок</button>`}${p.cover && COVERS[p.cover] ? "" : `<button id="addCover">${IC.slides}Обложка</button>`}</div>
     ${ancestors(p).length ? `<nav class="crumbs" aria-label="Путь к странице">${ancestors(p).map(a => `<button data-go="${a.id}">${esc(a.title || "Без названия")}</button>`).join("<span>/</span>")}</nav>` : ""}
     <input class="ptitle" id="titleIn" value="${esc(p.title)}" placeholder="Без названия" aria-label="Название страницы" autocomplete="off">
     <div class="note-meta">${sp ? `Сфера «${esc(sp.name)}» · каждая галочка здесь даёт +5 XP` : `${esc(new Date(p.updatedAt).toLocaleDateString("ru-RU", { day:"numeric", month:"long" }))} · «/» — блоки, выделение — форматирование`}</div>
@@ -1572,6 +1656,11 @@ function renderNote(p, s){
   <div class="inkpal" id="inkpal" hidden>${["sw1","sw2","sw3","sw4","sw5","sw6"].map(c => `<button class="sw" data-ink="${c}" style="background:var(--${c})" aria-label="Цвет пера"></button>`).join("")}<button class="t" data-ie="1" aria-pressed="false">Ластик</button><button class="t" data-iclear="1">Стереть всё</button><button class="t" data-idone="1">Готово</button></div>
   <button class="fab" id="fab" aria-pressed="false" title="Перо — рисовать поверх заметки" aria-label="Перо">${IC.pen}</button>`;
   const ed = $("#ed"), wrap = $("#nwrap"), scroller = $("#nscroll"), title = $("#titleIn");
+  const pickIcon = a => openIconPicker(a, p, () => renderMain());
+  $("#addIcon")?.addEventListener("click", e => pickIcon(e.currentTarget));
+  $("#iconBtn")?.addEventListener("click", e => pickIcon(e.currentTarget));
+  $("#addCover")?.addEventListener("click", e => openCoverPicker(e.currentTarget, p));
+  $("#coverBtn")?.addEventListener("click", e => openCoverPicker(e.currentTarget, p));
   $(".crumbs", wrap)?.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if(b) openPage(b.dataset.go); });
   ed.innerHTML = sanitize(p.note || "");
   try{ document.execCommand("defaultParagraphSeparator", false, "p"); }catch(e){}
@@ -2472,12 +2561,14 @@ const loadH2C = () => h2cLoad ??= new Promise((res, rej) => {
   sc.onerror = () => { h2cLoad = null; rej(new Error("не загрузилась библиотека для рисования слайдов")); };
   document.head.appendChild(sc);
 });
-function jpegPDF(pages, W=960, H=540){
+const pdfText = t => "<FEFF" + [...String(t || "")].map(ch => { let h = ""; for(let i = 0; i < ch.length; i++) h += ch.charCodeAt(i).toString(16).padStart(4, "0"); return h; }).join("").toUpperCase() + ">";
+function jpegPDF(pages, W=960, H=540, meta={}){
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (id, body) => { offs[id] = len; push(`${id} 0 obj\n`); body(); push("\nendobj\n"); };
   push("%PDF-1.4\n");
-  obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
+  const n = pages.length, OB = 3 + n*3, INFO = OB + n + 1, titles = meta.titles || [];
+  obj(1, () => push(`<< /Type /Catalog /Pages 2 0 R /Outlines ${OB} 0 R /PageMode /UseOutlines >>`));
   obj(2, () => push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i*3} 0 R`).join(" ")}] /Count ${pages.length} >>`));
   pages.forEach((pg, i) => {
     const P = 3 + i*3, cs = `q ${W} 0 0 ${H} 0 0 cm /Im${i} Do Q`;
@@ -2485,9 +2576,13 @@ function jpegPDF(pages, W=960, H=540){
     obj(P+1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
     obj(P+2, () => { push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`); push(pg.bytes); push("\nendstream"); });
   });
-  const xref = len, total = 3 + pages.length*3;
+  /* bookmarks: one per slide, so the PDF can be navigated by slide titles */
+  obj(OB, () => push(`<< /Type /Outlines /First ${OB+1} 0 R /Last ${OB+n} 0 R /Count ${n} >>`));
+  pages.forEach((_, i) => obj(OB+1+i, () => push(`<< /Title ${pdfText(titles[i] || `Слайд ${i+1}`)} /Parent ${OB} 0 R /Dest [${3+i*3} 0 R /Fit]${i ? ` /Prev ${OB+i} 0 R` : ""}${i < n-1 ? ` /Next ${OB+2+i} 0 R` : ""} >>`)));
+  obj(INFO, () => push(`<< /Title ${pdfText(meta.title || "Холст")} /Creator ${pdfText("Холст")} >>`));
+  const xref = len, total = INFO + 1;
   push(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, "0") + " 00000 n \n").join(""));
-  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  push(`trailer\n<< /Size ${total} /Root 1 0 R /Info ${INFO} 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts, { type:"application/pdf" });
 }
 async function slidesPDF(p, slides, btn){
@@ -2507,7 +2602,7 @@ async function slidesPDF(p, slides, btn){
       if(!blob) throw new Error("картинка слайда не получилась");
       pages.push({ bytes:new Uint8Array(await blob.arrayBuffer()), w:cv.width, h:cv.height });
     }
-    const pdf = jpegPDF(pages), filename = (p.title || "слайды").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) + ".pdf";
+    const pdf = jpegPDF(pages, 960, 540, { title:p.title || "Слайды", titles:slides.map((sl, i) => sl.title || (i ? `Слайд ${i+1}` : p.title || "Обложка")) }), filename = (p.title || "слайды").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) + ".pdf";
     if(caps.downloads){
       try{ await caps.downloads.save({ filename, data:pdf }); toast("PDF сохранён."); sfx("accept"); }
       catch(e){ if(!(e && e.code === "declined")){ toast("Не получилось сохранить: " + esc(e && e.message || "ошибка")); sfx("error"); } }
@@ -2557,7 +2652,7 @@ async function openContent(sealed, pw){
 }
 const shareLink = t => `${ART_URL}#s-${t}`;
 const sharedDoc = (db, token) => db.collection("shared").doc(token);
-function shareContent(p){ return JSON.parse(ser({ title:p.title, note:sanitize(p.note || ""), board:{ shapes:p.board.shapes, edges:p.board.edges, strokes:p.board.strokes }, map:{ root:p.map.root }, ink:p.ink, at:Date.now() })); }
+function shareContent(p){ return JSON.parse(ser({ title:p.title, icon:p.icon || null, cover:p.cover || null, note:sanitize(p.note || ""), board:{ shapes:p.board.shapes, edges:p.board.edges, strokes:p.board.strokes }, map:{ root:p.map.root }, ink:p.ink, at:Date.now() })); }
 function openShare(p){
   sfx("modal");
   if(store.mode !== "db" || !store.db){ openModal("Поделиться", `<p class="muted">Публикация по ссылке работает, когда Холст открыт в claude.ai с хранилищем. Сейчас данные только в этом браузере.</p>`, [], "narrow"); return; }
@@ -2637,7 +2732,8 @@ function renderShared(c){
     top.querySelector(".tabs")?.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if(b){ v = b.dataset.v; sfx("tab"); paint(); } });
     $("#ownBtn").onclick = leaveShare;
     let html = "";
-    if(v === "note") html = `<div class="scroll"><div class="note-wrap"><div class="note">${sanitize(c.note || "")}</div>${(c.ink||[]).length ? `<svg class="ink">${strokesMarkup(c.ink)}</svg>` : ""}</div></div>`;
+    const cv = c.cover && COVERS[c.cover], icn = c.icon && STK[c.icon];
+    if(v === "note") html = `<div class="scroll">${cv ? `<div class="cover" style="background:${cv.bg}"></div>` : ""}<div class="note-wrap${cv ? " has-cover" : ""}${icn ? " has-icon" : ""}">${icn ? `<div class="picon">${icn.svg}</div>` : ""}<div class="note">${sanitize(c.note || "")}</div>${(c.ink||[]).length ? `<svg class="ink">${strokesMarkup(c.ink)}</svg>` : ""}</div></div>`;
     else if(v === "board") html = `<div class="canvas-wrap">${staticBoard(c.board, "")}</div>`;
     else html = `<div class="canvas-wrap">${staticMap(c.map.root, "")}</div>`;
     surfaceEl.innerHTML = `<div class="view">${html}</div>`;
