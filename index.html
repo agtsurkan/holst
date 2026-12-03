@@ -121,6 +121,9 @@ svg{flex:none}
 .page-acts button{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:4px 8px;border-radius:7px}
 .page-acts button:hover{background:var(--hover);color:var(--fg)}
 .page-acts svg{width:15px;height:15px}
+.tpl-menu{width:290px}
+.tpl-menu .mi .pic{width:26px;height:26px;flex:0 0 26px;display:inline-grid}
+.tpl-menu .mi .pic svg{width:26px;height:26px;color:inherit}
 .covers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:2px 2px 6px}
 .covers button{height:42px;border-radius:9px;border:1px solid var(--line)}
 .covers button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}
@@ -1121,13 +1124,38 @@ function selectProject(pid){
   selectCat(cats.some(c => c.id === pr.lastCat) ? pr.lastCat : cats[0].id, true);
   touchSettings(); sfx("tab"); closeNav(); renderAll();
 }
-function newPage(parent){
+/* ready-made pages; text is our own, every template is just a starting point */
+const ck = (...xs) => `<ul class="check">${xs.map(x => `<li>${x || "<br>"}</li>`).join("")}</ul>`;
+const ddmm = (d=new Date()) => d.toLocaleDateString("ru-RU", { day:"numeric", month:"long" });
+const TEMPLATES = [
+  { id:"day", n:"День", hint:"три главных дела и вечерний итог", icon:"sun", make:() => ({ title:`День · ${ddmm()}`,
+    note:`<h2>Три главных дела</h2>${ck("", "", "")}<h2>Заметки по ходу</h2><p><br></p><h2>Вечером</h2><p>Что получилось? Что переношу — без вины?</p><p><br></p>` }) },
+  { id:"week", n:"Неделя", hint:"фокус, дни, итоги", icon:"check", make:() => { const d = new Date(), mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return { title:`Неделя с ${ddmm(mon)}`,
+    note:`<h2>Фокус недели</h2>${ck("", "", "")}<h2>По дням</h2><ul>${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x => `<li><b>${x}</b> — </li>`).join("")}</ul><h2>Итоги</h2><p>Что сработало, что поменяю на следующей неделе.</p>` }; } },
+  { id:"meet", n:"Встреча", hint:"повестка, решения, задачи", icon:"pin", make:() => ({ title:`Встреча · ${ddmm()}`,
+    note:`<p><b>Кто:</b> </p><p><b>Зачем:</b> </p><h2>Повестка</h2><ol><li><br></li><li><br></li></ol><h2>Решили</h2><ul><li><br></li></ul><h2>Задачи</h2>${ck("Что — кто — к какому числу")}` }) },
+  { id:"idea", n:"Разбор идеи", hint:"заметка и карта с ветками", icon:"bulb", make:() => ({ title:"Новая идея", canvases:["note","map"],
+    note:`<h2>Суть в одной фразе</h2><p><br></p><h2>Для кого</h2><p><br></p><h2>Почему сейчас</h2><p><br></p><h2>Что может пойти не так</h2><ul><li><br></li></ul><h2>Первый маленький шаг</h2>${ck("")}`,
+    map:{ root:{ id:uid(), text:"Идея", children:["Суть","Для кого","Почему сейчас","Риски","Первый шаг"].map(t => ({ id:uid(), text:t, children:[] })) } } }) },
+  { id:"project", n:"Проект", hint:"цель, этапы и схема", icon:"rocket", make:() => { const ids = [uid(), uid(), uid(), uid()]; return { title:"Новый проект", canvases:["note","board"],
+    note:`<p><b>Цель:</b> </p><p><b>Срок:</b> </p><h2>Этапы</h2>${ck("Понять, что нужно", "Набросать план", "Сделать первую версию", "Показать и собрать отзывы")}<h2>Заметки</h2><p><br></p>`,
+    board:{ view:{ x:60, y:160, k:1 }, strokes:[], shapes:["Идея","План","Делаю","Готово"].map((t, i) => ({ id:ids[i], type:i === 3 ? "ellipse" : "rect", x:i*230, y:0, w:170, h:64, text:t, color:["sw1","sw2","sw5","sw3"][i] })), edges:[0,1,2].map(i => ({ id:uid(), from:ids[i], to:ids[i+1] })) } }; } },
+  { id:"read", n:"Конспект", hint:"книга, статья или курс", icon:"book", make:() => ({ title:"Конспект",
+    note:`<p><b>Автор:</b> </p><h2>Главная мысль</h2><p><br></p><h2>Цитаты</h2><blockquote><br></blockquote><h2>Что применю</h2>${ck("")}` }) } ];
+function openNewMenu(anchor, parent){
+  togglePop(anchor, () => {
+    const el = popover(anchor, `<button class="mi" data-tpl="">${IC.page}<span><b style="font-weight:600">Пустая страница</b></span></button><hr>${TEMPLATES.map(t => `<button class="mi" data-tpl="${t.id}"><span class="pic">${stkSvg(t.icon)}</span><span><b style="font-weight:600">${t.n}</b><br><span class="num">${t.hint}</span></span></button>`).join("")}`, "menu tpl-menu");
+    el.addEventListener("click", e => { const b = e.target.closest("[data-tpl]"); if(!b) return; closePop(); newPage(parent, b.dataset.tpl || null); });
+  });
+}
+function newPage(parent, tplId){
   const id = uid(), par = typeof parent === "string" && S.pages[parent] && !S.pages[parent].trashed ? S.pages[parent] : null;
-  S.pages[id] = normPage({ id, title:"", note:"", cat:par ? par.cat : S.settings.curCat, parent:par ? par.id : null, canvases:["note"], updatedAt:Date.now() });
+  const tpl = TEMPLATES.find(t => t.id === tplId), base = tpl ? tpl.make() : {};
+  S.pages[id] = normPage({ id, title:"", note:"", canvases:["note"], ...base, icon:tpl ? tpl.icon : null, cat:par ? par.cat : S.settings.curCat, parent:par ? par.id : null, updatedAt:Date.now() });
   if(par){ const sub = descendants(par.id), last = sub.length ? sub[sub.length - 1].id : par.id; S.settings.order.splice(S.settings.order.indexOf(last) + 1, 0, id); if(S.settings.fold) delete S.settings.fold[par.id]; }
   else S.settings.order.unshift(id);
   touch(S.pages[id]); touchSettings(); sfx("create");
-  openPage(id, true); setTimeout(() => $("#titleIn")?.focus(), 40);
+  openPage(id, true); setTimeout(() => { const t = $("#titleIn"); if(t){ t.focus(); t.select(); } }, 40);
 }
 function inlineRename(btn, value, done){
   const span = btn.querySelector("span.t, span:not(.n)") || btn;
@@ -1176,7 +1204,7 @@ function openCatMenu(anchor, c){
       if(sw){ c.color = sw.dataset.col || null; touchSettings(); sfx("tap"); el.querySelectorAll("[data-col]").forEach(x => x.setAttribute("aria-pressed", x === sw)); renderCats(); renderPages(); return; }
       const b = e.target.closest("[data-ca]"); if(!b) return; const a = b.dataset.ca;
       if(a === "ren"){ closePop(); const row = $(`[data-cat="${c.id}"]`); if(row) row.dispatchEvent(new MouseEvent("dblclick", { bubbles:true })); }
-      if(a === "new"){ closePop(); selectCat(c.id, true); newPage(); }
+      if(a === "new"){ closePop(); selectCat(c.id); setTimeout(() => openNewMenu($("#newPage")), 0); }
       if(a === "del"){
         if(n){ toast("В разделе есть страницы — сначала перенесите их или удалите."); sfx("error"); return; }
         if(projCats().length < 2){ toast("Нужен хотя бы один раздел."); sfx("error"); return; }
@@ -1206,7 +1234,7 @@ $("#pages").addEventListener("click", e => {
   const tw = e.target.closest("[data-tw]"); if(tw){ e.stopPropagation(); S.settings.fold ??= {}; const id = tw.dataset.tw; if(S.settings.fold[id]) delete S.settings.fold[id]; else S.settings.fold[id] = 1; touchSettings(); sfx("fold"); renderPages(); return; }
   const sb = e.target.closest("[data-sub]"); if(sb){ e.stopPropagation(); newPage(sb.dataset.sub); return; }
   const b = e.target.closest("[data-id]"); if(b) openPage(b.dataset.id); });
-$("#newPage").addEventListener("click", () => newPage());
+$("#newPage").addEventListener("click", e => openNewMenu(e.currentTarget));
 $("#pathBtn").addEventListener("click", () => { S.screen = "path"; closeNav(); sfx("open"); renderAll(); });
 $("#trashBtn").addEventListener("click", () => { S.screen = "trash"; closeNav(); sfx("open"); renderAll(); });
 $("#settingsBtn").addEventListener("click", openSettings);
@@ -1618,7 +1646,7 @@ function renderMain(){
   const p = S.pages[S.cur];
   if(!p){
     v.innerHTML = `<div class="empty"><div style="width:110px;height:110px">${STK["hog-think"].svg}</div><h2>В разделе пока пусто</h2><p>Создайте первую страницу — или перенесите заметки из Notion и файлов.</p><div class="inline" style="justify-content:center"><button class="btn" id="e1">Новая страница</button><button class="btn ghost" id="e2">Перенести</button></div></div>`;
-    $("#e1").onclick = newPage; $("#e2").onclick = openImport; return;
+    $("#e1").onclick = e => openNewMenu(e.currentTarget); $("#e2").onclick = openImport; return;
   }
   ({note:renderNote, board:renderBoard, map:renderMap, slides:renderSlides})[S.view](p, v);
 }
