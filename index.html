@@ -1,4 +1,5 @@
 <title>Холст</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["shortcuts"]}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -619,7 +620,7 @@ const STK_TABS = [["recent","Недавние"],["hog","Ёж"],["signs","Зна�
 /* ============ state ============ */
 const S = { pages:{}, game:null, settings:null, cur:null, view:"note", screen:"page" };
 const store = { mode:"local", col:null, db:null, ready:false };
-const caps = { sample:null, downloads:null, assets:null, mcp:null };
+const caps = { sample:null, downloads:null, assets:null, mcp:null, desktop:null };
 
 function defaultGame(){
   return { updatedAt:Date.now(), coins:0, dust:0, boost:false, lastSeen:dayKey(),
@@ -671,8 +672,8 @@ function withTimeout(p, ms){ return Promise.race([p, new Promise((_, rej)=>setTi
 async function getCaps(){
   if(!(window.claude && typeof window.claude.use === "function")) return {};
   const safe = n => claude.use(n).catch(() => null);
-  const [db, user, sample, downloads, assets, mcp] = await Promise.all(["db","user","sample","downloads","assets","mcp"].map(safe));
-  Object.assign(caps, { sample, downloads, assets, mcp });
+  const [db, user, sample, downloads, assets, mcp, desktop] = await Promise.all(["db","user","sample","downloads","assets","mcp","desktop"].map(safe));
+  Object.assign(caps, { sample, downloads, assets, mcp, desktop });
   return { db, user };
 }
 
@@ -719,6 +720,7 @@ async function boot(){
   renderAll();
   setStatus(saveState);
   if(store.mode === "db") subscribe();
+  desktopInit();
 }
 function normPage(p){
   p.note ??= ""; p.board ??= {shapes:[],edges:[],strokes:[],view:{x:0,y:0,k:1}}; p.board.view ??= {x:0,y:0,k:1};
@@ -1579,8 +1581,71 @@ function openModal(title, body, actions=[], cls=""){
 function closeModal(silent){ const m = $("#modal"); if(m){ m.remove(); if(!silent) sfx("close"); } }
 addEventListener("keydown", e => { if(e.key === "Escape" && $("#modal")) closeModal(); });
 
+
+/* ============ desktop app ============ */
+const inApp = () => !!(caps.desktop && caps.desktop.window);
+const GKEY = "Alt+Shift+N";
+function drawAppIcon(){
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  const bg = g.createLinearGradient(0, 0, 256, 256); bg.addColorStop(0, "#3F4FB8"); bg.addColorStop(1, "#6B4FD0");
+  g.fillStyle = bg; g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill();
+  g.fillStyle = "#FFFDF7"; g.beginPath(); g.roundRect(58, 50, 140, 160, 18); g.fill();
+  g.strokeStyle = "#C9CEE8"; g.lineWidth = 9; g.lineCap = "round";
+  [92, 120, 148].forEach((y, i) => { g.beginPath(); g.moveTo(82, y); g.lineTo(i === 2 ? 138 : 174, y); g.stroke(); });
+  g.fillStyle = "#F2C14E"; g.beginPath(); g.arc(176, 186, 30, 0, 7); g.fill();
+  g.fillStyle = "#3F4FB8"; g.font = "bold 34px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("+", 176, 188);
+  return c.toDataURL("image/png");
+}
+function quickNote(){ const d = caps.desktop; if(d && d.window) d.window.show().catch(() => {}); if(S.screen !== "page"){ S.screen = "page"; } newPage(); }
+async function setGlobalKey(on){
+  const d = caps.desktop; if(!d || !d.globalShortcut) return false;
+  try{
+    if(!on){ await d.globalShortcut.unregister(GKEY); return true; }
+    return await d.globalShortcut.register(GKEY, quickNote);
+  }catch(e){ return false; }
+}
+async function desktopInit(){
+  const d = caps.desktop; if(!inApp()) return;
+  d.app.dock.setIcon(drawAppIcon()).catch(() => {});
+  const mac = await d.os.platform().catch(() => "") === "darwin";
+  if(mac) d.Menu.setApplicationMenu([
+    { label:"Файл", submenu:[
+      { label:"Новая страница", accelerator:"CmdOrCtrl+N", click:() => newPage() },
+      { label:"Найти…", accelerator:"CmdOrCtrl+K", click:() => openSearch() },
+      { type:"separator" },
+      { label:"Перенести заметки…", click:() => openImport() },
+      { label:"Резервная копия", click:() => $("#exportBtn").click() } ] },
+    { role:"editMenu" },
+    { label:"Вид", submenu:[
+      { label:"Режим фокуса", accelerator:"CmdOrCtrl+\\", click:() => toggleFocus() },
+      { label:"Свернуть разделы", click:() => toggleC1() },
+      { label:"Настройки", accelerator:"CmdOrCtrl+,", click:() => openSettings() } ] }
+  ]).catch(() => {});
+  if(S.settings.gkey && await d.permissions.state("shortcuts").catch(() => "") === "granted") setGlobalKey(true);
+}
+async function appSection(){
+  const d = caps.desktop;
+  if(inApp()) return `<div><h4>Приложение</h4><div class="inline" style="align-items:center"><button class="ib" id="gkeyT" aria-pressed="${!!S.settings.gkey}">Быстрая заметка из любого окна (${GKEY.replace(/\+/g, " + ")})</button></div></div>`;
+  const st = d && d.install ? await d.install.state().catch(() => "unavailable") : "unavailable";
+  if(st === "available") return `<div><h4>Приложение</h4><div class="inline" style="align-items:center"><button class="ib" id="instT">Установить Холст на компьютер</button><span class="num">Своё окно и значок, меню и быстрая заметка по сочетанию клавиш</span></div></div>`;
+  if(st === "installed" && d.install.open) return `<div><h4>Приложение</h4><div class="inline"><button class="ib" id="instO">Открыть приложение Холст</button></div></div>`;
+  return "";
+}
+function wireAppSection(m){
+  const d = caps.desktop;
+  const inst = m.querySelector("#instT"); if(inst) inst.onclick = async () => { const r = await d.install.request().catch(() => "failed"); if(r === "installed") toast("Холст устанавливается — откройте его из списка приложений."); else if(r === "failed" || r === "unavailable") toast("Установить не получилось — попробуйте из меню артефакта в приложении Claude."); };
+  const op = m.querySelector("#instO"); if(op) op.onclick = () => d.install.open().catch(() => {});
+  const gk = m.querySelector("#gkeyT"); if(gk) gk.onclick = async e => {
+    const btn = e.currentTarget, on = !S.settings.gkey;
+    const ok = await setGlobalKey(on);
+    if(on && !ok){ toast("Сочетание не включилось — разрешите его в «Разрешениях» приложения или оно уже занято."); return; }
+    S.settings.gkey = on; touchSettings(); btn.setAttribute("aria-pressed", on); sfx("tap");
+    if(on) toast(`Готово: ${GKEY.replace(/\+/g, " + ")} создаёт страницу, даже когда Холст свёрнут.`);
+  };
+}
+
 /* ============ settings ============ */
-function openSettings(){
+async function openSettings(){
   sfx("modal");
   const st = S.settings;
   openModal("Настройки", `
@@ -1588,6 +1653,7 @@ function openSettings(){
     <div><h4>Цвет акцента</h4><div class="accents">${ACCENTS.map((a, i) => `<button data-acc="${i}" style="background:${isDark()?a[2]:a[1]}" aria-pressed="${st.accent===i}" title="${a[0]}" aria-label="${a[0]}"></button>`).join("")}</div></div>
     <div><h4>Звук</h4><div class="inline" style="align-items:center"><button class="ib" id="sndT" aria-pressed="${st.sound}">${st.sound?"Звуки включены":"Звуки выключены"}</button><label class="num" for="vol">Громкость</label><input id="vol" type="range" min="0.1" max="1" step="0.05" value="${st.volume ?? .7}" style="flex:1 1 140px"></div></div>
     <div><h4>Окно</h4><div class="inline"><button class="ib" id="focusT" aria-pressed="${!!st.focus}">Режим фокуса (Ctrl+\\)</button><button class="ib" id="c1T" aria-pressed="${!!st.noC1}">Свернуть столбец разделов</button><button class="ib" id="welcomeT">Добавить проект «Знакомство» заново</button></div></div>
+    ${await appSection()}
     <p class="muted">${store.mode==="db" ? "Данные хранятся в вашем личном хранилище этого артефакта и синхронизируются между вашими устройствами." : "Хранилище Claude недоступно — данные лежат только в этом браузере. Сделайте экспорт, чтобы не потерять."}</p>`, [], "narrow");
   const m = $("#modal");
   const paintAcc = () => m.querySelectorAll("[data-acc]").forEach(x => x.style.background = isDark() ? ACCENTS[+x.dataset.acc][2] : ACCENTS[+x.dataset.acc][1]);
@@ -1598,6 +1664,7 @@ function openSettings(){
   $("#vol").onchange = () => sCheck();
   $("#focusT").onclick = e => { toggleFocus(); e.currentTarget.setAttribute("aria-pressed", !!st.focus); };
   $("#c1T").onclick = e => { toggleC1(); e.currentTarget.setAttribute("aria-pressed", !!st.noC1); };
+  wireAppSection(m);
   $("#welcomeT").onclick = () => { const id = seedWelcome(); fixOrder(); closeModal(true); sfx("create"); openPage(id, true); toast("Проект «Знакомство» добавлен."); };
 }
 
