@@ -140,7 +140,17 @@ svg{flex:none}
 .note pre{background:var(--panel-2);border-radius:8px;padding:10px 12px;font:13.5px/1.55 var(--f-mono);overflow-x:auto;white-space:pre-wrap}
 .note code{font:.9em var(--f-mono);background:var(--panel-2);padding:1px 4px;border-radius:4px}
 .note a{color:var(--accent)}
-.note a.file{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 10px;text-decoration:none;background:var(--panel);font:13px var(--f-body)}
+.note a.file{display:inline-flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:9px 14px 9px 10px;text-decoration:none;background:var(--panel-2);color:var(--fg);font:13.5px var(--f-body);max-width:100%;transition:border-color .15s}
+.note a.file::before{content:"";flex:0 0 30px;height:30px;border-radius:8px;background:var(--accent-soft) center/16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238C93A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.5 7 8.6 13.9a2.2 2.2 0 0 0 3.1 3.1l7-7a4 4 0 0 0-5.7-5.7l-7 7a5.8 5.8 0 0 0 8.2 8.2l5.3-5.3'/%3E%3C/svg%3E")}
+.note a.file:hover{border-color:var(--accent)}
+.note a.plink{color:var(--fg);text-decoration:none;border-bottom:1.5px solid var(--accent-soft);border-radius:3px;padding:0 3px;background:var(--accent-soft);cursor:pointer;white-space:nowrap}
+.note a.plink::before{content:"↗ ";color:var(--accent);font-size:.85em}
+.note a.plink:hover{background:var(--accent);color:var(--accent-fg)}
+.note a.plink.gone{opacity:.55;text-decoration:line-through}
+.backlinks{margin-top:34px;padding-top:12px;border-top:1px dashed var(--line);display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)}
+.backlinks button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:2px 10px;font-size:12.5px;color:var(--fg)}
+.backlinks button:hover{border-color:var(--accent)}
+.picker input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 9px;margin:0 0 4px;font-size:13.5px}
 .note img,.note video{max-width:100%;border-radius:10px;display:block;margin:10px 0;border:1px solid var(--line)}
 .note hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 .note ul,.note ol{padding-left:24px;margin:4px 0}
@@ -227,15 +237,18 @@ svg{flex:none}
 /* board & map */
 .canvas-wrap{position:absolute;inset:0;background:var(--canvas)}
 .canvas-wrap svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
-.ctools{position:absolute;left:12px;top:12px;z-index:3;display:flex;gap:4px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:var(--shadow);max-width:calc(100% - 24px)}
-.ctools button{border:0;background:transparent;border-radius:7px;padding:5px 9px;font-size:13px;color:var(--muted)}
+.ctools{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;display:flex;gap:2px;flex-wrap:wrap;justify-content:center;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:5px;box-shadow:var(--shadow);max-width:calc(100% - 24px);width:max-content}
+.ctools button{border:0;background:transparent;border-radius:9px;padding:7px;font-size:13px;color:var(--muted);display:inline-grid;place-items:center;transition:background .15s,color .15s}
+.ctools button svg{width:18px;height:18px;display:block}
+.ctools button.txt{padding:6px 9px}
+.ctools button:hover{background:var(--hover)}
 .ctools button[aria-pressed="true"]{background:var(--accent-soft);color:var(--fg)}
 .ctools button:hover{color:var(--fg)}
 .ctools .ai{color:var(--accent)}
 .ctools .sep{width:1px;background:var(--line);margin:2px 2px}
 .sw{width:18px;height:18px;border-radius:50%;border:2px solid var(--panel)!important;padding:0!important;align-self:center;box-shadow:0 0 0 1px var(--line)}
 .sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--fg)}
-.hint{position:absolute;right:12px;bottom:12px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 9px;max-width:min(440px,calc(100% - 24px))}
+.hint{position:absolute;right:12px;top:12px;opacity:.85;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 9px;max-width:min(440px,calc(100% - 24px))}
 .ov-edit{position:absolute;z-index:5;border:2px solid var(--accent);border-radius:8px;background:var(--panel);color:var(--fg);padding:6px 8px;font:14px/1.35 var(--f-body);resize:none;outline:none;text-align:center}
 .shape text,.mnode text{font:14px var(--f-body);fill:var(--fg);pointer-events:none}
 .mnode rect{cursor:pointer}
@@ -382,6 +395,8 @@ svg{flex:none}
   .grid2,.diff{grid-template-columns:minmax(0,1fr)}
   .path,.slides,.sl-head,.trash{padding-left:16px;padding-right:16px}
   .inkpal{right:16px;bottom:70px;max-width:calc(100% - 32px)}
+  .hint{display:none}
+  .ctools{bottom:12px}
 }
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -483,7 +498,21 @@ const IC = {
   undo: ic('<path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/>'),
   play: ic('<path d="M7 4.5v15l12-7.5z"/>'),
   copy: ic('<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'),
-  down: ic('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>')
+  down: ic('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>'),
+  cursor: ic('<path d="M6 3.5 18.5 10l-5.5 1.8-2.3 5.7z"/><path d="m13 11.8 5 5"/>'),
+  rect: ic('<rect x="3.5" y="6" width="17" height="12" rx="2.5"/>'),
+  ellipse: ic('<ellipse cx="12" cy="12" rx="8.5" ry="6"/>'),
+  diamond: ic('<path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/>'),
+  sticky: ic('<path d="M4.5 4.5h15v10l-5 5h-10z"/><path d="M14.5 19.5v-5h5"/>'),
+  arrow: ic('<path d="M5 19 19 5M10.5 5H19v8.5"/>'),
+  eraser: ic('<path d="M8.5 19.5 3.8 14.8a1.5 1.5 0 0 1 0-2.1L13 3.5a1.5 1.5 0 0 1 2.1 0l5.4 5.4a1.5 1.5 0 0 1 0 2.1l-8.6 8.5zM8.5 19.5h11M8 9.5l6.5 6.5"/>'),
+  minus: ic('<path d="M5.5 12h13"/>'),
+  fit: ic('<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/>'),
+  child: ic('<circle cx="5.5" cy="12" r="2.5"/><path d="M8 12h3.5"/><rect x="11.5" y="8.5" width="9" height="7" rx="3.5"/>'),
+  sib: ic('<rect x="7" y="3.5" width="12" height="6.5" rx="3.25"/><rect x="7" y="14" width="12" height="6.5" rx="3.25"/><path d="M3.5 6.75v10.5h3.5M3.5 6.75H7"/>'),
+  fold: ic('<path d="m7 9.5 5 5 5-5"/>'),
+  center: ic('<circle cx="12" cy="12" r="3"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21"/>'),
+  link: ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>')
 };
 const CNAMES = { note:"Заметка", board:"Схема", map:"Карта", slides:"Слайды" };
 
@@ -705,7 +734,7 @@ function seedWelcome(){
   const tip = (w, t) => `<mark data-tip="${esc(t)}">${w}</mark>`;
   S.pages[a] = normPage({ id:a, cat:cA.id, title:"Привет", sphere:"mind", canvases:["note","board","map","slides"], view:"note", updatedAt:Date.now(),
     decor:[{ id:uid(), s:"hog-wave", x:600, y:-6 }],
-    note: `<p>Холст — место для заметок, схем, карт мыслей и слайдов. Всё хранится в вашем личном хранилище и само синхронизируется между устройствами.</p><h2>Подсказки</h2><p>Слова ${tip("курсивом с жёлтой чертой","Это подсказка. Сделать свою просто: выделите слова и нажмите «Подсказка».")} — подсказки: наведите, и Холст объяснит. Попробуйте: ${tip("проекты","Вкладки в самом верху окна. Двойной щелчок — переименовать, «+» — новый проект.")}, ${tip("разделы","Левый столбец. Страницы можно перетаскивать из раздела в раздел.")}, ${tip("холсты","Вкладки над листом: заметка, схема, карта, слайды. «+» добавляет недостающий.")} и ${tip("наклейки","Значок со смайликом справа над листом. Наклейку можно утащить в любое место листа.")}.</p><h2>Как писать</h2><p>Начните пустую строку с «/» — откроется меню блоков. Выделите текст — появятся кнопки оформления. Работают и привычные сокращения: <code>#</code>, <code>-</code>, <code>[]</code>, <code>&gt;</code> с пробелом.</p><h2>Попробуйте за минуту</h2><ul class="check"><li>Отметьте этот пункт — страница привязана к сфере «Разум», галочка даёт опыт</li><li>Отметьте ещё пару подряд и прислушайтесь: список дел звучит как мелодия</li><li>Откройте холст «Карта» и щёлкните по любой ветке</li><li>Перетащите ежа в другое место листа</li><li>Загляните в «Путь» слева внизу и задайте намерение на сегодня</li></ul><h2>Рисуйте где угодно</h2><p>Кнопка с пером в правом нижнем углу рисует прямо поверх текста. На схеме можно попросить ИИ нарисовать что-нибудь от руки.</p><blockquote>${tip("ИИ","Значок с искрой над листом. Правка не применяется сама: вы видите «было / стало» и решаете.")} переписывает заметку, строит схему или карту. Ничего не меняется без вашего «Принять».</blockquote><p>Ctrl+\\ — свернуть столбцы (они выглянут, если подвести мышь к левому краю), Ctrl+K — поиск.</p>`,
+    note: `<p>Холст — место для заметок, схем, карт мыслей и слайдов. Всё хранится в вашем личном хранилище и само синхронизируется между устройствами.</p><h2>Подсказки</h2><p>Слова ${tip("курсивом с жёлтой чертой","Это подсказка. Сделать свою просто: выделите слова и нажмите «Подсказка».")} — подсказки: наведите, и Холст объяснит. Попробуйте: ${tip("проекты","Вкладки в самом верху окна. Двойной щелчок — переименовать, «+» — новый проект.")}, ${tip("разделы","Левый столбец. Страницы можно перетаскивать из раздела в раздел.")}, ${tip("холсты","Вкладки над листом: заметка, схема, карта, слайды. «+» добавляет недостающий.")} и ${tip("наклейки","Значок со смайликом справа над листом. Наклейку можно утащить в любое место листа.")}.</p><h2>Как писать</h2><p>Начните пустую строку с «/» — откроется меню блоков. Выделите текст — появятся кнопки оформления. Работают и привычные сокращения: <code>#</code>, <code>-</code>, <code>[]</code>, <code>&gt;</code> с пробелом. Две скобки <code>[[</code> — ссылка на другую страницу, например на <a class="plink" data-page="${b}">Как устроен Путь</a>.</p><h2>Попробуйте за минуту</h2><ul class="check"><li>Отметьте этот пункт — страница привязана к сфере «Разум», галочка даёт опыт</li><li>Отметьте ещё пару подряд и прислушайтесь: список дел звучит как мелодия</li><li>Откройте холст «Карта» и щёлкните по любой ветке</li><li>Перетащите ежа в другое место листа</li><li>Загляните в «Путь» слева внизу и задайте намерение на сегодня</li></ul><h2>Рисуйте где угодно</h2><p>Кнопка с пером в правом нижнем углу рисует прямо поверх текста. На схеме можно попросить ИИ нарисовать что-нибудь от руки.</p><blockquote>${tip("ИИ","Значок с искрой над листом. Правка не применяется сама: вы видите «было / стало» и решаете.")} переписывает заметку, строит схему или карту. Ничего не меняется без вашего «Принять».</blockquote><p>Ctrl+\\ — свернуть столбцы (они выглянут, если подвести мышь к левому краю), Ctrl+K — поиск.</p>`,
     board:{ view:{x:40,y:120,k:1}, strokes:[], shapes:[
       {id:n1,type:"ellipse",x:0,y:40,w:150,h:64,text:"Идея",color:"sw1"},
       {id:n2,type:"rect",x:220,y:40,w:170,h:64,text:"Заметка",color:"sw6"},
@@ -819,7 +848,8 @@ function sanitize(html){
       [...el.attributes].forEach(a => {
         const n = a.name.toLowerCase(), t = el.tagName;
         const keep = (n==="href" && t==="A" && (/^https:\/\//i.test(a.value) || BLOB.test(a.value)))
-          || (n==="class" && ((t==="UL" && a.value==="check") || (t==="A" && a.value==="file")))
+          || (n==="class" && ((t==="UL" && a.value==="check") || (t==="A" && (a.value==="file" || a.value==="plink"))))
+          || (n==="data-page" && t==="A" && /^[a-z0-9]{4,24}$/.test(a.value))
           || ((n==="data-done"||n==="data-xp") && t==="LI") || (n==="data-tip" && t==="MARK")
           || (n==="src" && (t==="IMG"||t==="VIDEO") && safeSrc(a.value)) || (n==="alt" && t==="IMG") || (n==="data-asset")
           || (n==="controls" && t==="VIDEO");
@@ -827,7 +857,7 @@ function sanitize(html){
       });
       if((el.tagName==="IMG"||el.tagName==="VIDEO") && !el.getAttribute("src")){ el.remove(); return; }
       if(el.tagName==="VIDEO"){ el.setAttribute("controls",""); el.setAttribute("preload","metadata"); }
-      if(el.tagName==="A"){ el.setAttribute("target","_blank"); el.setAttribute("rel","noopener"); }
+      if(el.tagName==="A" && el.getAttribute("href")){ el.setAttribute("target","_blank"); el.setAttribute("rel","noopener"); }
       walk(el);
     });
   };
@@ -877,6 +907,7 @@ function htmlToMd(html){
     if(n.nodeType===3) return n.textContent.replace(/ /g," ");
     if(n.nodeType!==1) return "";
     if(n.tagName === "A" && n.classList.contains("file")) return "[вложение]";
+    if(n.tagName === "A" && n.classList.contains("plink")) return `[[${n.textContent}]]`;
     const t = inl(n);
     switch(n.tagName){ case "B": case "STRONG": return `**${t}**`; case "I": case "EM": return `*${t}*`; case "CODE": return "`"+t+"`"; case "MARK": return `==${t}==`; case "A": return `[${t}](${n.getAttribute("href")||""})`; case "BR": return "\n"; case "UL": case "OL": return ""; case "IMG": case "VIDEO": return "[картинка]"; default: return t; }
   }).join("");
@@ -1464,7 +1495,7 @@ function listen(target, ev, fn, opt){ target.addEventListener(ev, fn, opt); clea
 const SLASH = [
   ["h1","Заголовок","h","#"], ["h2","Подзаголовок","h2","##"], ["h3","Малый заголовок","h3","###"], ["p","Текст","text",""],
   ["ul","Список","list","-"], ["ol","Нумерованный список","olist","1."], ["check","Чек-лист","check","[]"], ["blockquote","Цитата","quote",">"],
-  ["pre","Код","code","```"], ["hr","Линия","line","---"], ["file","Файл или картинка","file",""] ];
+  ["pre","Код","code","```"], ["hr","Линия","line","---"], ["link","Ссылка на страницу","link","[["], ["file","Файл или картинка","file",""] ];
 const PH = { P:"Пишите или нажмите «/»", H1:"Заголовок", H2:"Подзаголовок", H3:"Малый заголовок", BLOCKQUOTE:"Цитата", LI:"Пункт" };
 function blockCmd(ed, c){
   if(["h1","h2","h3","p","blockquote","pre"].includes(c)) document.execCommand("formatBlock", false, `<${c}>`);
@@ -1488,11 +1519,16 @@ function renderNote(p, s){
   const ed = $("#ed"), wrap = $("#nwrap"), scroller = $("#nscroll"), title = $("#titleIn");
   ed.innerHTML = sanitize(p.note || "");
   try{ document.execCommand("defaultParagraphSeparator", false, "p"); }catch(e){}
-  const clean = () => ed.innerHTML.replace(/ class="ph"/g, "").replace(/ data-ph="[^"]*"/g, "");
+  const clean = () => ed.innerHTML.replace(/ class="ph"/g, "").replace(/ data-ph="[^"]*"/g, "").replace(/ contenteditable="false"/g, "").replace(/ class="plink gone"/g, ' class="plink"').replace(/ title="[^"]*"/g, "");
   const save = () => { p.note = clean(); touch(p); };
   title.addEventListener("input", () => { p.title = title.value; touch(p); renderPages(); });
   title.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === "ArrowDown"){ e.preventDefault(); ed.focus(); const r = document.createRange(); r.selectNodeContents(ed.firstElementChild || ed); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } });
   if(!ed.innerHTML.trim()) ed.innerHTML = "<p><br></p>";
+  const fixLinks = () => ed.querySelectorAll("a.plink").forEach(a => { a.contentEditable = "false"; const t = S.pages[a.dataset.page]; a.classList.toggle("gone", !t || !!t.trashed); if(t && !t.trashed) a.textContent = t.title || "Без названия"; a.title = t && !t.trashed ? "Открыть страницу" : "Страница удалена"; });
+  fixLinks();
+  /* pages that link here */
+  const back = livePages().filter(q => q.id !== p.id && (q.note || "").includes(`data-page="${p.id}"`));
+  if(back.length){ const bl = document.createElement("div"); bl.className = "backlinks"; bl.innerHTML = `<span>Ссылаются сюда:</span>` + back.map(q => `<button data-go="${q.id}">${esc(q.title || "Без названия")}</button>`).join(""); ed.after(bl); bl.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if(b) openPage(b.dataset.go); }); }
 
   /* placeholder in the empty line under the caret */
   const markPh = () => {
@@ -1503,7 +1539,51 @@ function renderNote(p, s){
   };
   ed.addEventListener("focus", () => { editorFocused = true; markPh(); });
   ed.addEventListener("blur", () => { editorFocused = false; markPh(); if(remotePending) renderMain(); });
-  ed.addEventListener("input", () => { mdShortcuts(ed); slashCheck(); markPh(); save(); });
+  ed.addEventListener("input", () => { mdShortcuts(ed); slashCheck(); linkCheck(); markPh(); save(); });
+  function linkCheck(){
+    const sel = getSelection(); if(!sel.rangeCount || !sel.isCollapsed) return;
+    const n = sel.anchorNode, o = sel.anchorOffset;
+    if(!n || n.nodeType !== 3 || o < 2 || n.textContent.slice(o - 2, o) !== "[[") return;
+    const r = document.createRange(); r.setStart(n, o - 2); r.setEnd(n, o); r.deleteContents();
+    openLinkPicker();
+  }
+  function openLinkPicker(){
+    keepSel(); closeSlash();
+    const sel = getSelection(); let rect = sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+    if(!rect || (!rect.width && !rect.height && !rect.top)){ const b = blockAtCaret(ed); rect = (b || ed).getBoundingClientRect(); }
+    const el = document.createElement("div"); el.className = "slash picker"; document.body.appendChild(el);
+    el.innerHTML = `<input id="pkIn" placeholder="Найти страницу или назвать новую" aria-label="Страница"><div id="pkList"></div>`;
+    el.style.left = Math.min(innerWidth - 258, Math.max(8, rect.left)) + "px"; el.style.top = Math.min(innerHeight - 300, rect.bottom + 6) + "px";
+    let i = 0, items = [];
+    const inp = $("#pkIn", el);
+    const fill = () => {
+      const q = inp.value.trim().toLowerCase();
+      items = livePages().filter(x => x.id !== p.id && (!q || (x.title || "").toLowerCase().includes(q))).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8).map(x => [x.id, x.title || "Без названия"]);
+      if(q && !livePages().some(x => (x.title || "").toLowerCase() === q)) items.push(["+new", "Новая страница «" + inp.value.trim() + "»"]);
+      i = Math.min(i, Math.max(0, items.length - 1));
+      $("#pkList", el).innerHTML = items.length ? items.map(([id, t], k) => `<button data-pk="${id}" aria-selected="${k === i}">${id === "+new" ? IC.plus : IC.page}<span>${esc(t)}</span></button>`).join("") : `<p>Других страниц пока нет</p>`;
+    };
+    const close = () => { el.remove(); removeEventListener("pointerdown", outside, true); };
+    const outside = e => { if(!el.contains(e.target)) close(); };
+    setTimeout(() => addEventListener("pointerdown", outside, true));
+    cleanup.push(close);
+    const pick = id => {
+      if(!id) return;
+      if(id === "+new"){ const nid = uid(); S.pages[nid] = normPage({ id:nid, title:inp.value.trim().slice(0, 120), note:"", cat:p.cat, canvases:["note"], updatedAt:Date.now() }); S.settings.order.splice(S.settings.order.indexOf(p.id) + 1, 0, nid); touch(S.pages[nid]); touchSettings(); id = nid; renderPages(); }
+      close(); ed.focus(); restoreSel();
+      const t = S.pages[id];
+      document.execCommand("insertHTML", false, `<a class="plink" data-page="${id}">${esc(t.title || "Без названия")}</a>&nbsp;`);
+      fixLinks(); sfx("connect"); save();
+    };
+    inp.addEventListener("input", () => { i = 0; fill(); });
+    inp.addEventListener("keydown", e => {
+      if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); if(items.length){ i = (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; fill(); } }
+      else if(e.key === "Enter"){ e.preventDefault(); pick(items[i] && items[i][0]); }
+      else if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); close(); ed.focus(); restoreSel(); }
+    });
+    el.addEventListener("click", e => { const b = e.target.closest("[data-pk]"); if(b) pick(b.dataset.pk); });
+    fill(); inp.focus();
+  }
 
   /* "/" menu */
   let slash = null, slashBlk = null, slashI = 0, slashItems = [];
@@ -1530,6 +1610,7 @@ function renderNote(p, s){
     b.innerHTML = "<br>";
     const r = document.createRange(); r.setStart(b, 0); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
     if(k === "file"){ keepSel(); $("#attach").click(); save(); return; }
+    if(k === "link"){ openLinkPicker(); return; }
     if(["ul","ol","check"].includes(k) && /^H[1-3]$|^BLOCKQUOTE$/.test(b.tagName)) document.execCommand("formatBlock", false, "<p>");
     blockCmd(ed, k); sfx("tap"); markPh(); save();
   }
@@ -1546,6 +1627,8 @@ function renderNote(p, s){
     if((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "e"){ e.preventDefault(); toggleMark(ed); save(); }
   });
   ed.addEventListener("click", e => {
+    const lk = e.target.closest && e.target.closest("a.plink");
+    if(lk && ed.contains(lk)){ e.preventDefault(); const t = S.pages[lk.dataset.page]; if(t && !t.trashed) openPage(t.id); else toast("Эта страница удалена."); return; }
     markPh();
     const li = e.target.closest && e.target.closest("ul.check > li");
     if(!li || !ed.contains(li)) return;
@@ -1724,7 +1807,7 @@ async function attachFiles(files, ed, save){
     let html;
     if(/^image\//.test(f.type)) html = `<img src="${esc(src)}" alt="${esc(f.name)}"${id?` data-asset="${esc(id)}"`:""}><p><br></p>`;
     else if(/^video\//.test(f.type) && id) html = `<video src="${esc(src)}" controls data-asset="${esc(id)}"></video><p><br></p>`;
-    else html = `<p><a class="file" href="${esc(src)}" data-asset="${esc(id || "")}">Файл: ${esc(f.name)} · ${fmtSize(f.size)}</a></p>`;
+    else html = `<p><a class="file" href="${esc(src)}" data-asset="${esc(id || "")}">${esc(f.name)} · ${fmtSize(f.size)}</a></p>`;
     ed.focus(); document.execCommand("insertHTML", false, sanitize(html));
     sfx("upload"); save();
   }
@@ -1874,20 +1957,20 @@ function renderBoard(p, s){
   const B = p.board;
   s.innerHTML = `<div class="canvas-wrap" id="cw">
     <div class="ctools" role="toolbar" aria-label="Инструменты схемы">
-      <button data-t="select" title="Выбор и перемещение (V)">Выбор</button>
-      <button data-t="rect" title="Прямоугольник (R)">Блок</button>
-      <button data-t="ellipse" title="Овал (O)">Овал</button>
-      <button data-t="diamond" title="Ромб (D)">Ромб</button>
-      <button data-t="note" title="Стикер (N)">Стикер</button>
-      <button data-t="connect" title="Стрелка (A)">Стрелка</button>
-      <button data-t="pen" title="Перо (P)">Перо</button>
-      <button data-t="eraser" title="Ластик (E)">Ластик</button>
+      <button data-t="select" title="Выбор и перемещение (V)" aria-label="Выбор">${IC.cursor}</button>
+      <button data-t="rect" title="Блок (R)" aria-label="Блок">${IC.rect}</button>
+      <button data-t="ellipse" title="Овал (O)" aria-label="Овал">${IC.ellipse}</button>
+      <button data-t="diamond" title="Ромб (D)" aria-label="Ромб">${IC.diamond}</button>
+      <button data-t="note" title="Стикер (N)" aria-label="Стикер">${IC.sticky}</button>
+      <button data-t="connect" title="Стрелка (A)" aria-label="Стрелка">${IC.arrow}</button>
+      <button data-t="pen" title="Перо (P)" aria-label="Перо">${IC.pen}</button>
+      <button data-t="eraser" title="Ластик (E)" aria-label="Ластик">${IC.eraser}</button>
       <span class="sep"></span>
       ${["sw1","sw2","sw3","sw4","sw5","sw6"].map(c => `<button class="sw" data-sw="${c}" style="background:var(--${c})" aria-label="Цвет"></button>`).join("")}
       <span class="sep"></span>
-      <button data-z="-1" title="Отдалить">−</button><button data-z="1" title="Приблизить">+</button><button data-z="fit" title="Показать всё">Всё</button>
-      <button data-undo="1" title="Отменить (Ctrl+Z)">Отменить</button>
-      <span class="sep"></span><button class="ai" data-ai="1">ИИ</button>
+      <button data-z="-1" title="Отдалить" aria-label="Отдалить">${IC.minus}</button><button data-z="1" title="Приблизить" aria-label="Приблизить">${IC.plus}</button><button data-z="fit" title="Показать всё" aria-label="Показать всё">${IC.fit}</button>
+      <button data-undo="1" title="Отменить (Ctrl+Z)" aria-label="Отменить">${IC.undo}</button>
+      <span class="sep"></span><button class="ai" data-ai="1" title="Попросить ИИ" aria-label="Попросить ИИ">${IC.spark}</button>
     </div>
     <svg id="bsvg" aria-label="Схема">
       <defs><pattern id="gridp" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="var(--grid)"/></pattern>${ARROW_DEFS}</defs>
@@ -2110,10 +2193,10 @@ function staticMap(R, cls="mini"){
 function renderMap(p, s){
   s.innerHTML = `<div class="canvas-wrap" id="cw">
     <div class="ctools" role="toolbar" aria-label="Карта">
-      <button data-a="child" title="Tab">+ Ветка</button><button data-a="sib" title="Enter">+ Рядом</button><button data-a="del" title="Delete">Удалить</button>
-      <span class="sep"></span><button data-a="fold" title="Пробел">Свернуть</button><button data-a="center">По центру</button><button data-a="undo" title="Ctrl+Z">Отменить</button>
-      <span class="sep"></span><button data-a="fromNote" id="fromNote">Из заметки</button><button data-a="toNote">В заметку</button>
-      <span class="sep"></span><button class="ai" data-a="ai">ИИ</button>
+      <button data-a="child" title="Новая ветка (Tab)" aria-label="Новая ветка">${IC.child}</button><button data-a="sib" title="Ветка рядом (Enter)" aria-label="Ветка рядом">${IC.sib}</button><button data-a="del" title="Удалить (Delete)" aria-label="Удалить">${IC.trash}</button>
+      <span class="sep"></span><button data-a="fold" title="Свернуть или развернуть (пробел)" aria-label="Свернуть">${IC.fold}</button><button data-a="center" title="По центру" aria-label="По центру">${IC.center}</button><button data-a="undo" title="Отменить (Ctrl+Z)" aria-label="Отменить">${IC.undo}</button>
+      <span class="sep"></span><button data-a="fromNote" id="fromNote" class="txt" title="Собрать карту из заголовков и списков заметки">Из заметки</button><button data-a="toNote" class="txt" title="Записать карту в заметку списком">В заметку</button>
+      <span class="sep"></span><button class="ai" data-a="ai" title="Попросить ИИ" aria-label="Попросить ИИ">${IC.spark}</button>
     </div>
     <svg id="msvg" aria-label="Карта мыслей"><g id="mvp"><g id="mEdges"></g><g id="mNodes"></g></g></svg>
     <div class="hint">Щелчок — выбрать, ещё щелчок — свернуть, двойной — переименовать. Tab — ветка, Enter — соседняя, стрелки — ходить, Ctrl+Z — отменить.</div>
