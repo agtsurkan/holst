@@ -768,6 +768,7 @@ async function boot(){
   setStatus(saveState);
   if(store.mode === "db") subscribe();
   desktopInit();
+  setTimeout(offerSeed, 600);
 }
 function normPage(p){
   p.note ??= ""; p.board ??= {shapes:[],edges:[],strokes:[],view:{x:0,y:0,k:1}}; p.board.view ??= {x:0,y:0,k:1};
@@ -1595,6 +1596,13 @@ function notionPane(body){
   };
   $("#nGo").onclick = run; $("#nq").addEventListener("keydown", e => { if(e.key === "Enter") run(); }); $("#nq").focus();
 }
+function importHolst(j){
+  let n = 0;
+  Object.values(j.pages).forEach(p => { if(p && p.id){ p.note = sanitize(p.note||""); S.pages[p.id] = normPage(p); touch(S.pages[p.id]); n++; } });
+  if(Array.isArray(j.projects) && Array.isArray(j.cats)){ j.projects.forEach(x => { if(x && x.id && !projOf(x.id)) S.settings.projects.push({ id:x.id, name:String(x.name || "Проект").slice(0, 40) }); }); j.cats.forEach(x => { if(x && x.id && !catOf(x.id)) S.settings.cats.push({ id:x.id, project:x.project, name:String(x.name || "Раздел").slice(0, 40), ...(SEC_COLORS.includes(x.color) ? { color:x.color } : {}) }); }); ensureStructure(); }
+  if(j.order) S.settings.order = [...new Set([...j.order, ...S.settings.order])];
+  return n;
+}
 $("#importFile").addEventListener("change", async e => {
   const files = [...e.target.files]; e.target.value = "";
   let n = 0, first = null;
@@ -1604,9 +1612,7 @@ $("#importFile").addEventListener("change", async e => {
       try{
         const j = JSON.parse(text);
         if(j.app === "holst" && j.pages){
-          Object.values(j.pages).forEach(p => { if(p && p.id){ p.note = sanitize(p.note||""); S.pages[p.id] = normPage(p); touch(S.pages[p.id]); n++; } });
-          if(Array.isArray(j.projects) && Array.isArray(j.cats)){ j.projects.forEach(x => { if(x && x.id && !projOf(x.id)) S.settings.projects.push({ id:x.id, name:String(x.name || "Проект").slice(0, 40) }); }); j.cats.forEach(x => { if(x && x.id && !catOf(x.id)) S.settings.cats.push({ id:x.id, project:x.project, name:String(x.name || "Раздел").slice(0, 40) }); }); ensureStructure(); }
-          if(j.order) S.settings.order = [...new Set([...j.order, ...S.settings.order])];
+          n += importHolst(j);
           if(j.game && j.game.spheres){ S.game = j.game; touchGame(); }
         } else toast(`${esc(f.name)}: это не резервная копия Холста.`);
       }catch(err){ toast(`${esc(f.name)}: не удалось прочитать JSON.`); }
@@ -1636,6 +1642,25 @@ function openModal(title, body, actions=[], cls=""){
 function closeModal(silent){ const m = $("#modal"); if(m){ m.remove(); if(!silent) sfx("close"); } }
 addEventListener("keydown", e => { if(e.key === "Escape" && $("#modal")) closeModal(); });
 
+
+/* ============ prepared pages (owner's seed in shared/seed) ============ */
+async function offerSeed(){
+  if(store.mode !== "db" || !store.db) return;
+  let j = null;
+  try{ const d = await withTimeout(store.db.doc("shared/seed").get(), 8000); if(d.exists) j = d.data(); }catch(e){ return; }
+  if(!j || j.app !== "holst" || !j.pages || !j.seedId) return;
+  const st = S.settings; st.seeds ??= [];
+  if(st.seeds.includes(j.seedId)) return;
+  const n = Object.keys(j.pages).length, names = (j.projects || []).map(x => `«${esc(x.name)}»`).join(", ");
+  openModal("Подготовленные страницы", `<p>Claude собрал ${n} страниц из ваших заметок в Notion и проектов: ${names}. Добавить их в Холст? Ничего из уже написанного не изменится.</p><p class="muted">${esc(j.note || "")}</p>`, [
+    ["Не нужно", () => { st.seeds.push(j.seedId); touchSettings(); closeModal(); }, "ghost"],
+    ["Добавить", () => {
+      const k = importHolst(j); st.seeds.push(j.seedId); fixOrder(); touchSettings(); closeModal(true);
+      const pr = j.projects && j.projects[0]; if(pr && projOf(pr.id)) selectProject(pr.id); else renderAll();
+      sfx("accept"); toast(`Добавлено страниц: <b>${k}</b>`);
+    }]
+  ], "narrow");
+}
 
 /* ============ shortcuts cheat sheet ============ */
 const KEYS = [
