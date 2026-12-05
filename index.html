@@ -580,6 +580,10 @@ kbd{font:12px var(--f-mono);padding:1px 6px;border:1px solid var(--line);border-
 .rlist .ri{width:20px;height:20px;flex:none;display:grid;place-items:center}.rlist .ri svg{width:20px;height:20px}
 .rlist .ri.dot{width:8px;height:8px;margin:0 6px;border-radius:50%}
 .rlist .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard .btn{justify-self:start}
+.ev-card.hot{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ai-chips .ev{display:inline-flex;align-items:center;gap:6px;border-color:var(--accent)!important;color:var(--accent)!important}
+.ai-chips .ev svg{width:14px;height:14px}
 .ib.wide{display:flex;align-items:center;gap:8px;justify-content:center;padding:8px 12px;font-size:13.5px}
 .ib.wide svg{width:16px;height:16px}
 .banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:var(--accent-soft);color:var(--fg);font-size:14px}
@@ -673,6 +677,7 @@ const IC = {
   collapse: ic('<path d="m14 7-5 5 5 5"/><path d="M19 5v14"/>'),
   plus: ic('<path d="M12 5.5v13M5.5 12h13"/>'),
   cal: ic('<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>'),
+  moon: ic('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>'),
   today: ic('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>'),
   inbox: ic('<path d="M4 13.5 6.5 5h11l2.5 8.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13.5h4.5l1 2.5h5l1-2.5H20"/>'),
   search: ic('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
@@ -1303,9 +1308,13 @@ function selectProject(pid){
 /* ready-made pages; text is our own, every template is just a starting point */
 const ck = (...xs) => `<ul class="check">${xs.map(x => `<li>${x || "<br>"}</li>`).join("")}</ul>`;
 const ddmm = (d=new Date()) => d.toLocaleDateString("ru-RU", { day:"numeric", month:"long" });
+const EVENING_Q = ["Что давало энергию", "Что отнимало энергию", "Что я сделал хорошо", "Что можно улучшить", "За что я благодарен"];
+const EVENING_ASK = () => `Это вечерний дневник. Разложи весь текст заметки по разделам: ${EVENING_Q.map(q => "## " + q).join(", ")}. Пиши словами автора, коротко, ничего не выдумывай; пустой раздел оставь с пустой строкой. Раздел «## Свободно» убери, если всё из него разложено. В конце добавь «## На завтра» — чек-лист "- [ ]" только из дел, которые автор сам упомянул как планы или недоделки; к каждому пункту допиши " 📅 ${addDays(1)}". Если таких дел нет — раздел не нужен.`;
 const TEMPLATES = [
   { id:"day", n:"День", hint:"три главных дела и вечерний итог", icon:"sun", make:() => ({ title:`День · ${ddmm()}`,
     note:`<h2>Три главных дела</h2>${ck("", "", "")}<h2>Заметки по ходу</h2><p><br></p><h2>Вечером</h2><p>Что получилось? Что переношу — без вины?</p><p><br></p>` }) },
+  { id:"evening", n:"Вечер", hint:"пять вопросов дня и дела на завтра", icon:"hog-sleep", make:() => ({ title:`Вечер · ${new Date().getDate()} ${MONF[new Date().getMonth()]}`,
+    note:EVENING_Q.map(q => `<h2>${q}</h2><p><br></p>`).join("") + `<h2>Свободно</h2><p>Можно надиктовать всё сюда одним куском — потом ✦ «Разложить по вопросам».</p>` }) },
   { id:"week", n:"Неделя", hint:"фокус, дни, итоги", icon:"check", make:() => { const d = new Date(), mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return { title:`Неделя с ${ddmm(mon)}`,
     note:`<h2>Фокус недели</h2>${ck("", "", "")}<h2>По дням</h2><ul>${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x => `<li><b>${x}</b> — </li>`).join("")}</ul><h2>Итоги</h2><p>Что сработало, что поменяю на следующей неделе.</p>` }; } },
   { id:"meet", n:"Встреча", hint:"повестка, решения, задачи", icon:"pin", make:() => ({ title:`Встреча · ${ddmm()}`,
@@ -1886,6 +1895,20 @@ function addToInbox(text, due){
   const li = document.createElement("li"); li.textContent = text; if(due) li.dataset.due = due;
   ul.insertBefore(li, ul.firstChild); p.note = t.innerHTML; touch(p);
 }
+function journalRoot(){
+  let j = livePages().find(p => p.journal) || livePages().find(p => !p.parent && /^журнал$/i.test((p.title || "").trim()));
+  if(j){ if(!j.journal){ j.journal = true; touch(j); } return j; }
+  const cats = projCats(S.settings.curProject), id = uid();
+  j = S.pages[id] = normPage({ id, title:"Журнал", icon:"hog-book", journal:true, cat:(cats[0] || S.settings.cats[0]).id, parent:null, canvases:["note"], note:"<p>Вечерние записи: пять вопросов дня. Новая запись — с экрана «Сегодня».</p>", updatedAt:Date.now() });
+  S.settings.order.unshift(id); touchSettings(); return j;
+}
+function eveningPage(){ const d = dayKey(); return livePages().find(p => p.evening === d) || null; }
+function openEvening(){
+  const ex = eveningPage(); if(ex){ openPage(ex.id); return; }
+  const par = journalRoot(); newPage(par.id, "evening");
+  const e = S.pages[S.cur]; if(e){ e.evening = dayKey(); touch(e); }
+  setTimeout(() => { const h = document.querySelector(".note h2 + p"); if(h){ const r = document.createRange(); r.setStart(h, 0); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); h.closest("[contenteditable]")?.focus(); } }, 80);
+}
 function openToday(){ S.screen = "today"; closeNav(); sfx("open"); renderAll(); }
 function renderToday(v){
   const tasks = allTasks(), t = isoDay(), wk = addDays(7);
@@ -1940,6 +1963,7 @@ function renderToday(v){
     </div>
     <aside class="t-side">
       <section class="tcard path-card"><h3>${IC.leaf}Путь</h3>${intents.length ? intents.map(x => { const sp = S.game.spheres.find(y => y.id === x.sphere); return `<p class="it${x.result ? " ok" : ""}"><span class="dot" style="background:var(--${sp ? sp.color : "line-2"})"></span><b>${esc(x.min)}</b><span>${esc(sp ? sp.name : "")}${x.result ? " · сделано" : ""}</span></p>`; }).join("") : `<p class="muted">Намерения на сегодня нет. Самое крошечное тоже считается.</p>`}<button class="ib" data-path>${intents.length ? "Открыть Путь" : "Задать намерение"}</button></section>
+      ${(() => { const ev = eveningPage(), late = new Date().getHours() >= 17; return `<section class="tcard ev-card${late && !ev ? " hot" : ""}"><h3>${IC.moon}Вечер</h3><p class="muted">${ev ? "Запись за сегодня есть — можно дополнить." : late ? "Пять вопросов дня, 5 минут. Можно надиктовать — ИИ разложит по вопросам и вытащит дела на завтра." : "Вечером — пять вопросов дня. Энергия, хорошее, что улучшить, благодарность."}</p><button class="${late && !ev ? "btn" : "ib"}" data-evening>${ev ? "Открыть запись" : "Записать вечер"}</button></section>`; })()}
       <section class="tcard"><h3>${IC.note}Недавние страницы</h3><div class="rlist">${recent.map(p => `<button class="list-i" data-open="${p.id}">${p.icon && STK[p.icon] ? `<span class="ri">${stkSvg(p.icon)}</span>` : `<span class="ri dot" style="background:${catDot(p)}"></span>`}<span class="t">${esc(p.title || "Без названия")}</span></button>`).join("")}</div></section>
       ${inbox ? `<button class="ib wide" data-open="${inbox.id}">${IC.inbox}Открыть «Входящие»</button>` : ""}
     </aside>
@@ -1966,6 +1990,7 @@ function renderToday(v){
     }
     const o = e.target.closest("[data-open]"); if(o){ openPage(o.dataset.open); return; }
     if(e.target.closest("[data-path]")){ $("#pathBtn").click(); return; }
+    if(e.target.closest("[data-evening]")){ openEvening(); return; }
     if(e.target.closest("[data-seed-hide]")){ S.settings.seedUndo = null; touchSettings(); renderMain(); return; }
     if(e.target.closest("[data-seed-undo]")){ undoSeed(); return; }
   });
@@ -2596,17 +2621,18 @@ function renderNote(p, s){
     if(aiBar){ $("input", aiBar)?.focus(); return; }
     sfx("modal");
     aiBar = document.createElement("div"); aiBar.className = "aibar";
-    aiBar.innerHTML = `<div class="ai-chips">${AI_CHIPS.map(x => `<button data-p="${esc(x)}">${esc(x)}</button>`).join("")}</div><form class="ai-row"><span class="ai-ic">${IC.spark}</span><input placeholder="Что сделать с заметкой?" aria-label="Просьба к ИИ"><button class="btn" type="submit">Предложить</button><button class="icon-btn sm" type="button" data-x title="Закрыть" aria-label="Закрыть">×</button></form>`;
+    const evChip = p.evening ? `<button data-ev class="ev">${IC.spark}Разложить по вопросам</button>` : "";
+    aiBar.innerHTML = `<div class="ai-chips">${evChip}${AI_CHIPS.map(x => `<button data-p="${esc(x)}">${esc(x)}</button>`).join("")}</div><form class="ai-row"><span class="ai-ic">${IC.spark}</span><input placeholder="Что сделать с заметкой?" aria-label="Просьба к ИИ"><button class="btn" type="submit">Предложить</button><button class="icon-btn sm" type="button" data-x title="Закрыть" aria-label="Закрыть">×</button></form>`;
     s.appendChild(aiBar);
     const inp = $("input", aiBar); inp.focus();
-    aiBar.addEventListener("click", e => { const c = e.target.closest("[data-p]"); if(c){ inp.value = c.dataset.p; aiRun(inp.value); } if(e.target.closest("[data-x]")){ aiClose(); sfx("close"); } });
+    aiBar.addEventListener("click", e => { if(e.target.closest("[data-ev]")){ aiRun(EVENING_ASK(), "Разложить по вопросам"); return; } const c = e.target.closest("[data-p]"); if(c){ inp.value = c.dataset.p; aiRun(inp.value); } if(e.target.closest("[data-x]")){ aiClose(); sfx("close"); } });
     $("form", aiBar).addEventListener("submit", e => { e.preventDefault(); if(inp.value.trim()) aiRun(inp.value.trim()); });
     inp.addEventListener("keydown", e => { if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); aiClose(); } });
   }
-  async function aiRun(ask){
+  async function aiRun(ask, label){
     aiCtl?.abort(); aiCtl = new AbortController(); sfx("ai");
     if(aiOrig !== null){ ed.innerHTML = aiOrig; aiOrig = null; }
-    aiBar.innerHTML = `<div class="ai-row"><span class="ai-ic spin">${IC.spark}</span><span class="ai-st">Думаю над «${esc(ask)}»…</span><button class="icon-btn sm" data-x title="Остановить" aria-label="Остановить">×</button></div>`;
+    aiBar.innerHTML = `<div class="ai-row"><span class="ai-ic spin">${IC.spark}</span><span class="ai-st">Думаю над «${esc(label || ask)}»…</span><button class="icon-btn sm" data-x title="Остановить" aria-label="Остановить">×</button></div>`;
     const md = htmlToMd(clean()), cont = /^продолж/i.test(ask);
     const prompt = cont
       ? `Продолжи заметку пользователя на 1–3 абзаца в том же стиле и на том же языке. Ответь ТОЛЬКО продолжением в Markdown, без повтора уже написанного и без пояснений.\n\nНазвание: ${p.title}\n\nЗаметка:\n<<<\n${md}\n>>>`
@@ -2628,7 +2654,7 @@ function renderNote(p, s){
       aiBar.innerHTML = `<div class="ai-row"><span class="ai-ic">${IC.spark}</span><span class="ai-st">ИИ предлагает правку — она уже на листе.</span><button class="btn ghost" data-no>Отклонить</button><button class="btn ghost" data-again>Ещё вариант</button><button class="btn" data-yes>Применить</button></div>`;
       $("[data-yes]", aiBar).onclick = () => { aiOrig = null; ed.contentEditable = "true"; ed.classList.remove("ai-preview"); save(); aiBar.remove(); aiBar = null; toast("Правка применена."); sfx("accept"); };
       $("[data-no]", aiBar).onclick = () => { aiClose(); sfx("reject"); };
-      $("[data-again]", aiBar).onclick = () => aiRun(ask);
+      $("[data-again]", aiBar).onclick = () => aiRun(ask, label);
       sfx("accept");
     }catch(e){
       if(e && e.name === "AbortError") return;
