@@ -928,6 +928,8 @@ async function flush(key){
     if(again[key]){ again[key] = false; flush(key); }
   }
 }
+// storage hands out frozen objects: work on a private copy
+function thaw(v){ return v == null ? v : JSON.parse(JSON.stringify(v)); }
 function withTimeout(p, ms){ return Promise.race([p, new Promise((_, rej)=>setTimeout(()=>rej({code:"timeout"}), ms))]); }
 async function getCaps(){
   if(!(window.claude && typeof window.claude.use === "function")) return {};
@@ -950,7 +952,7 @@ async function boot(){
       if(id){
         store.col = db.collection("data/users/" + id);
         const snap = await withTimeout(store.col.get(), 10000);
-        docs = {}; snap.docs.forEach(d => { if(d.exists) docs[d.id] = d.data(); });
+        docs = {}; snap.docs.forEach(d => { if(d.exists) docs[d.id] = thaw(d.data()); });
         store.mode = "db";
       }
     }
@@ -1046,7 +1048,7 @@ function subscribe(){
         if(k.startsWith("page_") && S.pages[k.slice(5)]){ delete S.pages[k.slice(5)]; touchedList = true; if(S.cur===k.slice(5)) touchedCur = true; }
         return;
       }
-      const v = d.data(); if(!v) return;
+      const v = thaw(d.data()); if(!v) return;
       if(k==="game"){ if((v.updatedAt||0) > (S.game.updatedAt||0)){ S.game = v; touchedGame = true; } }
       else if(k==="settings"){ if((v.updatedAt||0) > (S.settings.updatedAt||0)){ const t = S.settings.theme + S.settings.accent; S.settings = Object.assign(defaultSettings(), v); ensureStructure(); fixOrder(); touchedList = true; if(t !== v.theme + v.accent) applyTheme(); } }
       else if(k.startsWith("page_") && v.id){
@@ -2434,7 +2436,7 @@ function renderToday(v){
 async function offerSeed(){
   if(store.mode !== "db" || !store.db) return;
   let j = null;
-  try{ const d = await withTimeout(store.db.doc("shared/seed").get(), 8000); if(d.exists) j = d.data(); }catch(e){ return; }
+  try{ const d = await withTimeout(store.db.doc("shared/seed").get(), 8000); if(d.exists) j = thaw(d.data()); }catch(e){ return; }
   if(!j || j.app !== "holst" || !j.pages || !j.seedId) return;
   const st = S.settings; st.seeds ??= [];
   if(st.seeds.includes(j.seedId) || (j.skipIf && st.seedOff)) return;
@@ -4075,7 +4077,7 @@ async function bootShare(token){
   let d;
   try{ d = await withTimeout(sharedDoc(db, token).get(), 10000); }catch(e){ msg("Хранилище не отвечает", `<p>Обновите страницу через минуту.</p>`); return; }
   if(!d.exists){ msg("Страница не найдена", `<p>Её сняли с публикации, или ссылка неполная.</p>`); return; }
-  const data = d.data();
+  const data = thaw(d.data());
   if(data.enc){
     top.innerHTML = `<span style="font:600 17px var(--f-display);flex:1">Страница под паролем</span>`;
     surf.innerHTML = `<div class="empty"><h2>Нужен пароль</h2><p>Автор защитил эту страницу. Пароль он сообщает отдельно.</p><form id="pwForm" class="ask" style="width:100%;max-width:380px"><input id="pwIn" type="password" placeholder="Пароль" aria-label="Пароль" autocomplete="off"><button class="btn">Открыть</button></form><p id="pwErr" style="color:var(--danger);min-height:1.4em"></p></div>`;
