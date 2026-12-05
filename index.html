@@ -931,9 +931,12 @@ async function flush(key){
 function withTimeout(p, ms){ return Promise.race([p, new Promise((_, rej)=>setTimeout(()=>rej({code:"timeout"}), ms))]); }
 async function getCaps(){
   if(!(window.claude && typeof window.claude.use === "function")) return {};
-  const safe = n => claude.use(n).catch(() => null);
-  const [db, user, sample, downloads, assets, mcp, desktop, dictation] = await Promise.all(["db","user","sample","downloads","assets","mcp","desktop","dictation"].map(safe));
-  Object.assign(caps, { sample, downloads, assets, mcp, desktop, dictation });
+  const safe = (n, ms) => withTimeout(Promise.resolve().then(() => claude.use(n)), ms).catch(() => null);
+  // optional capabilities never block the start: each arrives on its own
+  ["sample","downloads","assets","mcp","desktop","dictation"].forEach(n => safe(n, 20000).then(v => {
+    caps[n] = v; if(n === "desktop" && v && store.ready) Promise.resolve().then(desktopInit).catch(() => {});
+  }));
+  const [db, user] = await Promise.all([safe("db", 12000), safe("user", 12000)]);
   return { db, user };
 }
 
@@ -943,7 +946,7 @@ async function boot(){
     const { db, user } = await getCaps();
     if(db && user){
       store.db = db;
-      const id = await user.id();
+      const id = await withTimeout(Promise.resolve().then(() => user.id()), 10000);
       if(id){
         store.col = db.collection("data/users/" + id);
         const snap = await withTimeout(store.col.get(), 10000);
@@ -956,6 +959,16 @@ async function boot(){
     docs = {};
     try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k && k.startsWith("holst:")) docs[k.slice(6)] = JSON.parse(localStorage.getItem(k)); } }catch(e){}
   }
+  try{ bootRest(docs); }catch(e){ bootFail(e); }
+}
+function bootFail(e){
+  console.error("boot", e);
+  const msg = String((e && (e.message || e.code)) || e).slice(0, 160);
+  surfaceEl.innerHTML = `<div class="loading" style="flex-direction:column;gap:12px;text-align:center"><b>Не получилось открыть проект</b><span style="font-size:13px;opacity:.7">${esc(msg)}</span><button class="btn" id="bootRetry">Попробовать ещё раз</button></div>`;
+  $("#bootRetry")?.addEventListener("click", () => location.reload());
+}
+function safeStep(name, fn){ try{ return fn(); }catch(e){ console.error(name, e); } }
+function bootRest(docs){
   for(const [k, v] of Object.entries(docs)){
     if(k==="game") S.game = v; else if(k==="settings") S.settings = v; else if(k.startsWith("page_") && v && v.id) S.pages[v.id] = normPage(v);
   }
@@ -965,26 +978,26 @@ async function boot(){
   if(S.settings.theme === "light") S.settings.theme = "chalk";
   if(S.settings.theme === "dark") S.settings.theme = "dusk";
   delete S.settings.stickerNames;
-  S.game.intents ??= []; S.game.log ??= []; S.game.inventory ??= []; S.game.rewards ??= []; playInit();
+  S.game.intents ??= []; S.game.log ??= []; S.game.inventory ??= []; S.game.rewards ??= []; safeStep("play", playInit);
   Object.values(S.pages).forEach(p => { if(p.trashed && Date.now() - p.trashed > 30*864e5){ delete S.pages[p.id]; markDirty("page_"+p.id); } });
   if(fresh) seedWelcome();
   ensureStructure();
   fixOrder();
-  arriveToday();
+  safeStep("arrive", arriveToday);
   applyTheme();
   store.ready = true;
   const last = S.pages[S.settings.last];
   if(last && !last.trashed) focusPage(last.id); else selectCat(S.settings.curCat, true);
   $("#app").classList.toggle("focus", !!S.settings.focus);
   $("#app").classList.toggle("no-c1", !!S.settings.noC1);
-  if(S.settings.lastDay !== dayKey()){
+  if(S.settings.lastDay !== dayKey()) safeStep("landing", () => {
     const busy = allTasks().some(x => !x.done && (x.due || x.st)) || !!inboxPage(false);
     S.settings.lastDay = dayKey(); touchSettings(); if(busy) S.screen = "today";
-  }
-  renderAll();
+  });
+  try{ renderAll(); }catch(e){ console.error("render", e); if(S.screen === "today" || S.screen === "path"){ S.screen = "page"; renderAll(); } else throw e; }
   setStatus(saveState);
-  if(store.mode === "db") subscribe();
-  desktopInit();
+  if(store.mode === "db") safeStep("subscribe", subscribe);
+  Promise.resolve().then(desktopInit).catch(() => {});
   setTimeout(offerSeed, 600);
   setTimeout(remindTick, 4000); setInterval(remindTick, 30000);
 }
@@ -4265,5 +4278,6 @@ function drawTree(){
 /* ============ start ============ */
 renderTop();
 const shareMatch = location.hash.match(/^#s-([a-z0-9]{6,24})$/);
-if(shareMatch) bootShare(shareMatch[1]); else boot();
+if(shareMatch) bootShare(shareMatch[1]); else boot().catch(bootFail);
+setTimeout(() => { if(!store.ready && !shareMatch && surfaceEl.querySelector(".loading") && !$("#bootRetry")) bootFail("Хранилище claude.ai не ответило за 30 секунд"); }, 30000);
 </script>
