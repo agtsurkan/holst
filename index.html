@@ -616,6 +616,11 @@ kbd{font:12px var(--f-mono);padding:1px 6px;border:1px solid var(--line);border-
 @media (max-width:820px){.week{padding:16px 16px 112px}.w-head h1{font-size:24px}.wgrid{grid-auto-flow:row;grid-auto-columns:auto}.wcol{min-height:0}.wcol.past:not(.od){display:none}.review{flex-wrap:wrap}}
 .toast.tap{cursor:pointer;pointer-events:auto}
 .tmenu .tin{font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line-2);border-radius:999px;padding:3px 10px}
+.tagbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.s-empty{display:grid;justify-items:start;gap:8px;padding:8px 4px}
+.tpl-h{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:4px 10px 2px}
+.mi-row{display:flex;align-items:center}.mi-row .mi{flex:1}.mi-row .x{border:0;background:none;color:var(--muted);padding:4px 8px;border-radius:6px}.mi-row .x:hover{color:var(--danger);background:var(--hover)}
+.note .tag{color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 3px}
 .cstrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 24px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}
 .cstrip .sp{flex:1}
 .cs-i{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);background:var(--panel);border-radius:999px;padding:4px 12px;font-variant-numeric:tabular-nums}
@@ -1378,13 +1383,18 @@ const TEMPLATES = [
     note:`<p><b>Автор:</b> </p><h2>Главная мысль</h2><p><br></p><h2>Цитаты</h2><blockquote><br></blockquote><h2>Что применю</h2>${ck("")}` }) } ];
 function openNewMenu(anchor, parent){
   togglePop(anchor, () => {
-    const el = popover(anchor, `<button class="mi" data-tpl="">${IC.page}<span><b style="font-weight:600">Пустая страница</b></span></button><hr>${TEMPLATES.map(t => `<button class="mi" data-tpl="${t.id}"><span class="pic">${stkSvg(t.icon)}</span><span><b style="font-weight:600">${t.n}</b><br><span class="num">${t.hint}</span></span></button>`).join("")}`, "menu tpl-menu");
-    el.addEventListener("click", e => { const b = e.target.closest("[data-tpl]"); if(!b) return; closePop(); newPage(parent, b.dataset.tpl || null); });
+    const my = S.settings.myTpl || [];
+    const el = popover(anchor, `<button class="mi" data-tpl="">${IC.page}<span><b style="font-weight:600">Пустая страница</b></span></button>${my.length ? `<hr><div class="lbl tpl-h">Мои шаблоны</div>${my.map(t => `<div class="mi-row"><button class="mi" data-tpl="${t.id}"><span class="pic">${stkSvg(STK[t.icon] ? t.icon : "note")}</span><span><b style="font-weight:600">${esc(t.n)}</b></span></button><button class="x" data-deltpl="${t.id}" title="Удалить шаблон" aria-label="Удалить шаблон">✕</button></div>`).join("")}` : ""}<hr>${TEMPLATES.map(t => `<button class="mi" data-tpl="${t.id}"><span class="pic">${stkSvg(t.icon)}</span><span><b style="font-weight:600">${t.n}</b><br><span class="num">${t.hint}</span></span></button>`).join("")}`, "menu tpl-menu");
+    el.addEventListener("click", e => {
+      const d = e.target.closest("[data-deltpl]"); if(d){ S.settings.myTpl = (S.settings.myTpl || []).filter(t => t.id !== d.dataset.deltpl); touchSettings(); sfx("del"); d.closest(".mi-row").remove(); return; }
+      const b = e.target.closest("[data-tpl]"); if(!b) return; closePop(); newPage(parent, b.dataset.tpl || null); });
   });
 }
 function newPage(parent, tplId){
   const id = uid(), par = typeof parent === "string" && S.pages[parent] && !S.pages[parent].trashed ? S.pages[parent] : null;
-  const tpl = TEMPLATES.find(t => t.id === tplId), base = tpl ? tpl.make() : {};
+  const mine = (S.settings.myTpl || []).find(t => t.id === tplId);
+  const tpl = mine ? { icon:STK[mine.icon] ? mine.icon : null, make:() => ({ title:mine.n, note:sanitize(mine.note), canvases:[...mine.canvases], client:mine.client, ...(mine.map ? { map:JSON.parse(JSON.stringify(mine.map)) } : {}), ...(mine.board ? { board:JSON.parse(JSON.stringify(mine.board)) } : {}) }) } : TEMPLATES.find(t => t.id === tplId);
+  const base = tpl ? tpl.make() : {};
   S.pages[id] = normPage({ id, title:"", note:"", canvases:["note"], ...base, icon:tpl ? tpl.icon : null, cat:par ? par.cat : S.settings.curCat, parent:par ? par.id : null, updatedAt:Date.now() });
   if(par){ const sub = descendants(par.id), last = sub.length ? sub[sub.length - 1].id : par.id; S.settings.order.splice(S.settings.order.indexOf(last) + 1, 0, id); if(S.settings.fold) delete S.settings.fold[par.id]; }
   else S.settings.order.unshift(id);
@@ -1431,8 +1441,10 @@ function openCatMenu(anchor, c){
   togglePop(anchor, () => {
     const n = pagesIn(c.id).length;
     const el = popover(anchor, `<div class="field"><label>Цвет раздела</label><div class="sec-colors"><button class="sw none" data-col="" aria-pressed="${!c.color}" title="Без цвета" aria-label="Без цвета"></button>${SEC_COLORS.map(k => `<button class="sw" data-col="${k}" style="background:var(--${k})" aria-pressed="${c.color === k}" aria-label="Цвет"></button>`).join("")}</div></div>
+      <div class="field"><label for="cmS">Сфера Пути — галочки в разделе дают опыт</label><select id="cmS"><option value="">Без сферы</option>${S.game.spheres.map(x => `<option value="${x.id}" ${c.sphere === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
       <hr><button class="mi" data-ca="ren">${IC.text}Переименовать</button><button class="mi" data-ca="new">${IC.plus}Новая страница здесь</button>
       <hr><button class="mi danger" data-ca="del"${n ? ` title="Сначала перенесите страницы"` : ""}>${IC.trash}${n ? `Удалить (в разделе ${n} стр.)` : "Удалить раздел"}</button>`, "menu");
+    $("#cmS", el).onchange = e => { c.sphere = e.target.value || null; touchSettings(); sfx("tap"); const sp = c.sphere && sphere(c.sphere); toast(sp ? `Галочки в разделе «${esc(c.name)}» теперь растят сферу «${esc(sp.name)}».` : "Раздел больше не связан со сферой."); if(S.screen === "page") renderMain(); };
     el.addEventListener("click", e => {
       const sw = e.target.closest("[data-col]");
       if(sw){ c.color = sw.dataset.col || null; touchSettings(); sfx("tap"); el.querySelectorAll("[data-col]").forEach(x => x.setAttribute("aria-pressed", x === sw)); renderCats(); renderPages(); return; }
@@ -1608,20 +1620,31 @@ function openCoverPicker(anchor, p){
 }
 
 /* ============ search ============ */
+const TAG_RE = /(^|[\s(«"])#([\p{L}][\p{L}\p{N}_-]{1,30})/gu;
+function pageTags(p){
+  const txt = (p.note || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
+  return [...new Set([...txt.matchAll(TAG_RE)].map(m => m[2].toLowerCase()))];
+}
+function allTags(){ const n = {}; livePages().forEach(p => pageTags(p).forEach(t => n[t] = (n[t] || 0) + 1)); return Object.entries(n).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }
 function openSearch(){
   sfx("modal");
-  openModal("Поиск", `<input id="sq" class="sq" placeholder="Название или текст страницы" aria-label="Поиск"><div id="sres" style="display:grid;gap:2px;max-height:56vh;overflow:auto"></div>`, [], "narrow");
+  const tags = allTags();
+  openModal("Поиск", `<input id="sq" class="sq" placeholder="Название, текст или #тег" aria-label="Поиск">${tags.length ? `<div class="tagbar" id="tagbar">${tags.slice(0, 16).map(([t, n]) => `<button class="chip" data-tag="${esc(t)}">#${esc(t)}<span>${n}</span></button>`).join("")}</div>` : ""}<div id="sres" style="display:grid;gap:2px;max-height:56vh;overflow:auto"></div>`, [], "narrow");
   const run = () => {
-    const q = $("#sq").value.trim().toLowerCase();
-    const res = livePages().map(p => { const txt = p.note.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); return { p, txt, i: q ? txt.toLowerCase().indexOf(q) : -1, inT: !!q && (p.title || "").toLowerCase().includes(q) }; })
+    const q0 = $("#sq").value.trim().toLowerCase();
+    const tm = q0.match(/^#([\p{L}\p{N}_-]+)\s*(.*)$/u), tag = tm ? tm[1] : null, q = tm ? tm[2] : q0;
+    document.querySelectorAll("#tagbar [data-tag]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tag === tag));
+    const res = livePages().filter(p => !tag || pageTags(p).includes(tag)).map(p => { const txt = p.note.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(); return { p, txt, i: q ? txt.toLowerCase().indexOf(q) : -1, inT: !!q && (p.title || "").toLowerCase().includes(q) }; })
       .filter(r => !q || r.inT || r.i >= 0).sort((a, b) => (b.inT - a.inT) || (b.p.updatedAt - a.p.updatedAt)).slice(0, 30);
     $("#sres").innerHTML = res.length ? res.map(r => {
       const c = catOf(r.p.cat), pr = c && projOf(c.project);
       const snip = r.i >= 0 ? "…" + esc(r.txt.slice(Math.max(0, r.i - 40), r.i)) + "<mark>" + esc(r.txt.slice(r.i, r.i + q.length)) + "</mark>" + esc(r.txt.slice(r.i + q.length, r.i + 90)) + "…" : esc(r.txt.slice(0, 110));
       return `<button class="sres" data-id="${r.p.id}"><b>${esc(r.p.title || "Без названия")}</b><span class="num">${esc(pr ? pr.name : "")} / ${esc(c ? c.name : "")}</span>${snip ? `<span class="muted">${snip}</span>` : ""}</button>`;
-    }).join("") : `<p class="muted">Ничего не нашлось.</p>`;
+    }).join("") : `<div class="s-empty"><p class="muted">${tag ? `Нет страниц с #${esc(tag)}${q ? ` и «${esc(q)}»` : ""}.` : `По «${esc(q)}» ничего не нашлось.`}</p><button class="ib" data-sreset>Сбросить поиск</button></div>`;
   };
   $("#sq").oninput = run;
+  $("#tagbar")?.addEventListener("click", e => { const b = e.target.closest("[data-tag]"); if(!b) return; const on = b.getAttribute("aria-pressed") === "true"; $("#sq").value = on ? "" : "#" + b.dataset.tag + " "; run(); $("#sq").focus(); sfx("tap"); });
+  $("#sres").addEventListener("click", e => { if(e.target.closest("[data-sreset]")){ $("#sq").value = ""; run(); $("#sq").focus(); } });
   $("#sq").onkeydown = e => { if(e.key === "Enter"){ const f = $("#sres .sres"); if(f) f.click(); } };
   $("#sres").onclick = e => { const b = e.target.closest("[data-id]"); if(b){ closeModal(true); openPage(b.dataset.id); } };
   run(); $("#sq").focus();
@@ -1632,10 +1655,10 @@ function openPageMenu(anchor, p){
   togglePop(anchor, () => {
     const cats = S.settings.projects.flatMap(pr => projCats(pr.id).map(c => [c.id, pr.name + " / " + c.name]));
     const el = popover(anchor, `
-      <div class="field"><label for="pmS">Сфера — галочки на странице дают опыт</label><select id="pmS"><option value="">Без сферы</option>${S.game.spheres.map(s => `<option value="${s.id}" ${p.sphere === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
+      <div class="field"><label for="pmS">Сфера — галочки на странице дают опыт</label><select id="pmS"><option value="">${(() => { const c = catOf(p.cat), cs = c && c.sphere && sphere(c.sphere); return cs ? `Как у раздела — «${esc(cs.name)}»` : "Без сферы"; })()}</option>${S.game.spheres.map(s => `<option value="${s.id}" ${p.sphere === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
       <div class="field"><label for="pmP">Внутри страницы</label><select id="pmP"><option value="">— верхний уровень —</option>${pagesIn(p.cat).filter(x => x.id !== p.id && !descendants(p.id).some(d => d.id === x.id)).map(x => `<option value="${x.id}" ${parentOf(p)?.id === x.id ? "selected" : ""}>${"  ".repeat(ancestors(x).length)}${esc(x.title || "Без названия")}</option>`).join("")}</select></div>
       <div class="field"><label for="pmC">Раздел</label><select id="pmC">${cats.map(([id, n]) => `<option value="${id}" ${p.cat === id ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
-      <hr><button class="mi" data-a="share">${IC.share}Поделиться ссылкой</button><button class="mi" data-a="md">${IC.down}Скачать как Markdown</button><button class="mi" data-a="sub">${IC.plus}Новая подстраница</button><button class="mi" data-a="dup">${IC.copy}Сделать копию</button>
+      <hr><button class="mi" data-a="share">${IC.share}Поделиться ссылкой</button><button class="mi" data-a="md">${IC.down}Скачать как Markdown</button><button class="mi" data-a="sub">${IC.plus}Новая подстраница</button><button class="mi" data-a="dup">${IC.copy}Сделать копию</button><button class="mi" data-a="tpl">${IC.sticker}Сохранить как шаблон</button><button class="mi" data-a="client" aria-pressed="${!!p.client}">${IC.chat}${p.client ? "Убрать полосу клиента" : "Это клиент — показать полосу"}</button>
       <hr><button class="mi danger" data-a="trash">${IC.trash}В корзину</button>`, "menu");
     $("#pmS", el).onchange = e => { p.sphere = e.target.value || null; touch(p); sfx("tap"); if(S.view === "note") renderMain(); };
     $("#pmP", el).onchange = e => { if(nestPage(p, e.target.value || null)){ sfx("connect"); closePop(); renderSide(); if(S.view === "note") renderMain(); } };
@@ -1645,6 +1668,15 @@ function openPageMenu(anchor, p){
       if(a === "share") openShare(p);
       if(a === "sub") newPage(p.id);
       if(a === "trash") trashPage(p);
+      if(a === "client"){ p.client = !p.client; touch(p); sfx("tap"); renderMain(); }
+      if(a === "tpl"){
+        const my = S.settings.myTpl ??= [];
+        const t = { id:"my" + uid().slice(0, 6), n:(p.title || "Шаблон").slice(0, 40), icon:p.icon && STK[p.icon] ? p.icon : "note", note:p.note || "", canvases:[...p.canvases], client:!!p.client };
+        if(p.map) t.map = JSON.parse(JSON.stringify(p.map)); if(p.board) t.board = JSON.parse(JSON.stringify(p.board));
+        const tmp = document.createElement("template"); tmp.innerHTML = t.note; tmp.content.querySelectorAll("ul.check > li").forEach(li => { ["done","dd","due","rt","st","ws","xp"].forEach(k => delete li.dataset[k]); }); t.note = tmp.innerHTML;
+        if(JSON.stringify(t).length > 60000){ toast("Страница слишком большая для шаблона — уберите картинки."); sfx("error"); return; }
+        my.unshift(t); S.settings.myTpl = my.slice(0, 20); touchSettings(); sfx("accept"); toast(`Шаблон «${esc(t.n)}» — в меню «+» новой страницы.`);
+      }
       if(a === "dup"){ const id = uid(), cp = JSON.parse(ser(p)); Object.assign(cp, { id, title:(p.title || "Без названия") + " — копия", shares:[], updatedAt:Date.now() }); S.pages[id] = normPage(cp); S.settings.order.splice(S.settings.order.indexOf(p.id) + 1, 0, id); touch(S.pages[id]); sfx("create"); openPage(id, true); }
       if(a === "md"){
         const data = `# ${p.title || "Без названия"}\n\n` + htmlToMd(p.note || ""), filename = (p.title || "страница").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 60) + ".md";
@@ -1772,7 +1804,7 @@ function notionPane(body){
 function importHolst(j){
   let n = 0;
   Object.values(j.pages).forEach(p => { if(p && p.id){ p.note = sanitize(p.note||""); S.pages[p.id] = normPage(p); touch(S.pages[p.id]); n++; } });
-  if(Array.isArray(j.projects) && Array.isArray(j.cats)){ j.projects.forEach(x => { if(x && x.id && !projOf(x.id)) S.settings.projects.push({ id:x.id, name:String(x.name || "Проект").slice(0, 40) }); }); j.cats.forEach(x => { if(x && x.id && !catOf(x.id)) S.settings.cats.push({ id:x.id, project:x.project, name:String(x.name || "Раздел").slice(0, 40), ...(SEC_COLORS.includes(x.color) ? { color:x.color } : {}) }); }); ensureStructure(); }
+  if(Array.isArray(j.projects) && Array.isArray(j.cats)){ j.projects.forEach(x => { if(x && x.id && !projOf(x.id)) S.settings.projects.push({ id:x.id, name:String(x.name || "Проект").slice(0, 40) }); }); j.cats.forEach(x => { if(x && x.id && !catOf(x.id)) S.settings.cats.push({ id:x.id, project:x.project, name:String(x.name || "Раздел").slice(0, 40), ...(SEC_COLORS.includes(x.color) ? { color:x.color } : {}), ...(typeof x.sphere === "string" ? { sphere:x.sphere } : {}) }); }); ensureStructure(); }
   if(j.order) S.settings.order = [...new Set([...j.order, ...S.settings.order])];
   return n;
 }
@@ -1872,10 +1904,11 @@ function decorTasks(root){
     if(t.lbl){ li.dataset.lbl = t.lbl; li.dataset.tone = t.tone; } else { delete li.dataset.lbl; delete li.dataset.tone; }
   });
 }
+function pageSphere(p){ const c = catOf(p.cat); return (p.sphere && sphere(p.sphere)) || (c && c.sphere && sphere(c.sphere)) || null; }
 function setTaskDone(p, li, on){
   if(!on){ delete li.dataset.done; delete li.dataset.dd; return; }
   li.dataset.done = "1"; li.dataset.dd = isoDay(); if(li.dataset.st === "doing") delete li.dataset.st;
-  if(li.dataset.xp !== "1" && p.sphere && sphere(p.sphere)){ li.dataset.xp = "1"; award(p.sphere, 5, 0, "todo", pick(LINES.todo)); }
+  const sp = pageSphere(p); if(li.dataset.xp !== "1" && sp){ li.dataset.xp = "1"; award(sp.id, 5, 0, "todo", pick(LINES.todo)); }
 }
 function applyTaskPatch(li, patch){
   if("due" in patch){ if(patch.due) li.dataset.due = patch.due; else { delete li.dataset.due; delete li.dataset.rt; } }
@@ -2173,8 +2206,11 @@ async function offerSeed(){
     if(!p || !p.id) continue;
     const ex = S.pages[p.id];
     if(!ex) fresh[p.id] = p;
-    else if(!ex.trashed && j.prevNotes && j.prevNotes[p.id] && hashStr(ex.note || "") === j.prevNotes[p.id]){ prev[p.id] = ex.note; ex.note = sanitize(p.note || ""); touch(ex); upd++; }
+    else if(!ex.trashed && j.prevNotes && j.prevNotes[p.id] && [].concat(j.prevNotes[p.id]).includes(hashStr(ex.note || ""))){ prev[p.id] = ex.note; ex.note = sanitize(p.note || ""); touch(ex); upd++; }
   }
+  let pat = 0;
+  for(const x of j.cats || []){ const c = catOf(x.id); if(c && x.sphere && !c.sphere && sphere(x.sphere)){ c.sphere = x.sphere; pat++; } }
+  for(const [id, props] of Object.entries(j.patch || {})){ const p = S.pages[id]; if(!p || p.trashed || fresh[id]) continue; if(props.client && p.client === undefined){ p.client = true; touch(p); pat++; } }
   const k = importHolst({ ...j, pages:fresh });
   const ids = (j.projects || []).map(x => x.id);
   st.projects.sort((a, b) => (ids.includes(a.id) ? ids.indexOf(a.id) : 99) - (ids.includes(b.id) ? ids.indexOf(b.id) : 99));
@@ -2184,6 +2220,7 @@ async function offerSeed(){
     if(k && !st.seeds.slice(0, -1).length) st.curProject = ids[0] || st.curProject;
     S.screen = "today";
   }
+  else if(pat) toast("Холст обновился: разделы связаны со сферами Пути, у клиентов — полоса с касаниями.", 6000);
   touchSettings(); renderAll();
 }
 function undoSeed(){
@@ -2518,7 +2555,7 @@ function blockCmd(ed, c){
   else if(c === "hr") document.execCommand("insertHorizontalRule");
 }
 function renderNote(p, s){
-  const sp = p.sphere && sphere(p.sphere);
+  const sp = pageSphere(p);
   s.innerHTML = `<div class="scroll" id="nscroll">${p.cover && COVERS[p.cover] ? `<div class="cover" style="background:${COVERS[p.cover].bg}"><button class="cover-btn" id="coverBtn">Сменить обложку</button></div>` : ""}<div class="note-wrap${p.cover && COVERS[p.cover] ? " has-cover" : ""}${p.icon && STK[p.icon] ? " has-icon" : ""}" id="nwrap">
     ${p.icon && STK[p.icon] ? `<button class="picon" id="iconBtn" title="Сменить значок" aria-label="Сменить значок">${stkSvg(p.icon)}</button>` : ""}
     <div class="page-acts">${p.icon && STK[p.icon] ? "" : `<button id="addIcon">${IC.sticker}Значок</button>`}${p.cover && COVERS[p.cover] ? "" : `<button id="addCover">${IC.slides}Обложка</button>`}</div>
