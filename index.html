@@ -580,6 +580,13 @@ kbd{font:12px var(--f-mono);padding:1px 6px;border:1px solid var(--line);border-
 .rlist .ri{width:20px;height:20px;flex:none;display:grid;place-items:center}.rlist .ri svg{width:20px;height:20px}
 .rlist .ri.dot{width:8px;height:8px;margin:0 6px;border-radius:50%}
 .rlist .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cstrip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 24px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}
+.cstrip .sp{flex:1}
+.cs-i{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);background:var(--panel);border-radius:999px;padding:4px 12px;font-variant-numeric:tabular-nums}
+.cs-i b{color:var(--fg);font-weight:600}
+.cs-i svg{width:14px;height:14px}
+.cs-i.warn{background:var(--spark-soft);color:var(--spark-ink)}.cs-i.warn b{color:inherit}
+.cs-i.bad{background:rgba(201,60,60,.12);color:var(--danger)}.cs-i.bad b{color:inherit}
 .tcard .btn{justify-self:start}
 .ev-card.hot{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .ai-chips .ev{display:inline-flex;align-items:center;gap:6px;border-color:var(--accent)!important;color:var(--accent)!important}
@@ -677,6 +684,8 @@ const IC = {
   collapse: ic('<path d="m14 7-5 5 5 5"/><path d="M19 5v14"/>'),
   plus: ic('<path d="M12 5.5v13M5.5 12h13"/>'),
   cal: ic('<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>'),
+  chat: ic('<path d="M20 12a8 8 0 0 1-11.7 7.1L4 20l.9-4.3A8 8 0 1 1 20 12Z"/>'),
+  coin: ic('<circle cx="12" cy="12" r="8"/><path d="M14.5 9.5c-.5-1-1.4-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5"/>'),
   moon: ic('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>'),
   today: ic('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>'),
   inbox: ic('<path d="M4 13.5 6.5 5h11l2.5 8.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13.5h4.5l1 2.5h5l1-2.5H20"/>'),
@@ -1307,6 +1316,7 @@ function selectProject(pid){
 }
 /* ready-made pages; text is our own, every template is just a starting point */
 const ck = (...xs) => `<ul class="check">${xs.map(x => `<li>${x || "<br>"}</li>`).join("")}</ul>`;
+const dmy = (d = new Date()) => `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
 const ddmm = (d=new Date()) => d.toLocaleDateString("ru-RU", { day:"numeric", month:"long" });
 const EVENING_Q = ["Что давало энергию", "Что отнимало энергию", "Что я сделал хорошо", "Что можно улучшить", "За что я благодарен"];
 const EVENING_ASK = () => `Это вечерний дневник. Разложи весь текст заметки по разделам: ${EVENING_Q.map(q => "## " + q).join(", ")}. Пиши словами автора, коротко, ничего не выдумывай; пустой раздел оставь с пустой строкой. Раздел «## Свободно» убери, если всё из него разложено. В конце добавь «## На завтра» — чек-лист "- [ ]" только из дел, которые автор сам упомянул как планы или недоделки; к каждому пункту допиши " 📅 ${addDays(1)}". Если таких дел нет — раздел не нужен.`;
@@ -1315,6 +1325,8 @@ const TEMPLATES = [
     note:`<h2>Три главных дела</h2>${ck("", "", "")}<h2>Заметки по ходу</h2><p><br></p><h2>Вечером</h2><p>Что получилось? Что переношу — без вины?</p><p><br></p>` }) },
   { id:"evening", n:"Вечер", hint:"пять вопросов дня и дела на завтра", icon:"hog-sleep", make:() => ({ title:`Вечер · ${new Date().getDate()} ${MONF[new Date().getMonth()]}`,
     note:EVENING_Q.map(q => `<h2>${q}</h2><p><br></p>`).join("") + `<h2>Свободно</h2><p>Можно надиктовать всё сюда одним куском — потом ✦ «Разложить по вопросам».</p>` }) },
+  { id:"client", n:"Клиент", hint:"контакты, деньги, касания, задачи", icon:"flag", make:() => ({ title:"Новый клиент", client:true,
+    note:`<p><b>Кто:</b> </p><p><b>Контакт:</b> телефон, почта или Telegram</p><p><b>Откуда пришёл:</b> </p><h2>Договорённости</h2><ul><li><br></li></ul><h2>Деньги</h2><ul><li>${dmy()} — 0 € — не оплачен</li></ul><h2>Документы</h2><ul><li>Договор — </li></ul><h2>Задачи</h2>${ck("")}<h2>Касания</h2><ul><li>${dmy()} — первый разговор</li></ul>` }) },
   { id:"week", n:"Неделя", hint:"фокус, дни, итоги", icon:"check", make:() => { const d = new Date(), mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return { title:`Неделя с ${ddmm(mon)}`,
     note:`<h2>Фокус недели</h2>${ck("", "", "")}<h2>По дням</h2><ul>${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x => `<li><b>${x}</b> — </li>`).join("")}</ul><h2>Итоги</h2><p>Что сработало, что поменяю на следующей неделе.</p>` }; } },
   { id:"meet", n:"Встреча", hint:"повестка, решения, задачи", icon:"pin", make:() => ({ title:`Встреча · ${ddmm()}`,
@@ -1909,6 +1921,24 @@ function openEvening(){
   const e = S.pages[S.cur]; if(e){ e.evening = dayKey(); touch(e); }
   setTimeout(() => { const h = document.querySelector(".note h2 + p"); if(h){ const r = document.createRange(); r.setStart(h, 0); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); h.closest("[contenteditable]")?.focus(); } }, 80);
 }
+function clientInfo(root){
+  const secItems = re => { const h = [...root.querySelectorAll("h2,h3")].find(x => re.test(x.textContent)); const ul = h && h.nextElementSibling; return ul && /^(UL|OL)$/.test(ul.tagName) ? [...ul.children].map(li => li.textContent) : []; };
+  const y = new Date().getFullYear(); let last = null;
+  for(const t of secItems(/касани/i)){ const m = t.match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?/); if(!m) continue; let yy = m[3] ? +m[3] : y; if(yy < 100) yy += 2000; const d = new Date(yy, +m[2] - 1, +m[1]); if(!m[3] && d > new Date()) d.setFullYear(y - 1); if(!last || d > last) last = d; }
+  let owed = 0, cur = "€";
+  for(const t of secItems(/деньг|оплат|счет|счёт/i)) if(/не оплач|ждём|ждем|к оплате|должен/i.test(t)){ const m = t.match(/(\d[\d\s]*(?:[.,]\d+)?)\s*(€|\$|₽|грн|eur|usd)/i); if(m){ owed += parseFloat(m[1].replace(/\s/g, "").replace(",", ".")); cur = m[2]; } }
+  const open = [...root.querySelectorAll("ul.check > li")].filter(li => li.dataset.done !== "1" && liText(li));
+  const dues = open.map(li => li.dataset.due).filter(Boolean).sort();
+  return { last, owed, cur, open:open.length, next:dues[0] || null };
+}
+function clientStrip(root){
+  const c = clientInfo(root);
+  const days = c.last ? Math.round((new Date().setHours(0,0,0,0) - c.last.setHours(0,0,0,0)) / 864e5) : null;
+  const touch = days === null ? `<span class="cs-i">Касаний пока нет</span>` : `<span class="cs-i${days > 14 ? " warn" : ""}">${IC.chat}Последнее касание: <b>${days === 0 ? "сегодня" : days === 1 ? "вчера" : days + " дн. назад"}</b></span>`;
+  const tasks = `<span class="cs-i${c.next && c.next < isoDay() ? " bad" : ""}">${IC.check}Задач: <b>${c.open}</b>${c.next ? ` · ближайшая ${esc(dueLabel(c.next))}` : ""}</span>`;
+  const money = c.owed ? `<span class="cs-i warn">${IC.coin}Ждём оплату: <b>${c.owed.toLocaleString("ru-RU")} ${esc(c.cur)}</b></span>` : "";
+  return `${touch}${tasks}${money}<span class="sp"></span><button class="ib" data-touch>+ Касание</button>`;
+}
 function openToday(){ S.screen = "today"; closeNav(); sfx("open"); renderAll(); }
 function renderToday(v){
   const tasks = allTasks(), t = isoDay(), wk = addDays(7);
@@ -2348,6 +2378,7 @@ function renderNote(p, s){
     ${ancestors(p).length ? `<nav class="crumbs" aria-label="Путь к странице">${ancestors(p).map(a => `<button data-go="${a.id}">${esc(a.title || "Без названия")}</button>`).join("<span>/</span>")}</nav>` : ""}
     <input class="ptitle" id="titleIn" value="${esc(p.title)}" placeholder="Без названия" aria-label="Название страницы" autocomplete="off">
     <div class="note-meta">${sp ? `Сфера «${esc(sp.name)}» · каждая галочка здесь даёт +5 XP` : `${esc(new Date(p.updatedAt).toLocaleDateString("ru-RU", { day:"numeric", month:"long" }))} · «/» — блоки, выделение — форматирование`}</div>
+    ${p.client ? `<div class="cstrip" id="cstrip"></div>` : ""}
     <div class="note" id="ed" contenteditable="true" spellcheck="true" aria-label="Заметка"></div>
     <svg class="ink" id="ink" aria-hidden="true"></svg>
     <div class="decor" id="decor"></div>
@@ -2365,7 +2396,19 @@ function renderNote(p, s){
   ed.innerHTML = sanitize(p.note || ""); decorTasks(ed);
   try{ document.execCommand("defaultParagraphSeparator", false, "p"); }catch(e){}
   const clean = () => ed.innerHTML.replace(/ data-lbl="[^"]*"/g, "").replace(/ data-tone="[^"]*"/g, "").replace(/ class="(?:ph|flash)"/g, "").replace(/ data-ph="[^"]*"/g, "").replace(/ contenteditable="false"/g, "").replace(/ class="plink gone"/g, ' class="plink"').replace(/ title="[^"]*"/g, "");
-  const save = () => { decorTasks(ed); p.note = clean(); touch(p); };
+  const save = () => { decorTasks(ed); p.note = clean(); touch(p); paintClient(); };
+  const paintClient = () => { const cs = $("#cstrip"); if(cs) cs.innerHTML = clientStrip(ed); };
+  paintClient();
+  $("#cstrip")?.addEventListener("click", e => {
+    if(e.target.closest("[data-touch]")){
+      let h = [...ed.querySelectorAll("h2,h3")].find(x => /касани/i.test(x.textContent));
+      if(!h){ h = document.createElement("h2"); h.textContent = "Касания"; ed.appendChild(h); }
+      let ul = h.nextElementSibling; if(!ul || ul.tagName !== "UL" || ul.classList.contains("check")){ ul = document.createElement("ul"); h.after(ul); }
+      const li = document.createElement("li"); li.textContent = `${dmy()} —\u00a0`; ul.insertBefore(li, ul.firstChild);
+      save(); ed.focus(); const r = document.createRange(); r.selectNodeContents(li); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); li.scrollIntoView({ block:"center", behavior:"smooth" }); sfx("create");
+    }
+    if(e.target.closest("[data-unclient]")){ p.client = false; touch(p); renderMain(); }
+  });
   title.addEventListener("input", () => { p.title = title.value; touch(p); renderPages(); });
   title.addEventListener("keydown", e => { if(e.key === "Enter" || e.key === "ArrowDown"){ e.preventDefault(); ed.focus(); const r = document.createRange(); r.selectNodeContents(ed.firstElementChild || ed); r.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } });
   if(!ed.innerHTML.trim()) ed.innerHTML = "<p><br></p>";
